@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { bookById, bookCategories, highlights, positionsFor, totals } from "../data/book";
-import { Empty, HoldingRow, Money, Pager, usePaged } from "../components";
+import { bookById, bookCategories, contextSleeveIds, highlights, marketBooks, positionsFor, sleeveLabel, totals } from "../data/book";
+import { Empty, HoldingRow, Money, Pager, Percent, usePaged } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -61,12 +61,19 @@ export function Holdings() {
   const setCategory = (next: string) => setFilters((current) => ({ ...current, category: next }));
   const setResult = (next: HoldingsFilters["result"]) => setFilters((current) => ({ ...current, result: next }));
   const sectors = [...new Set(rows.map((row) => row.sector))];
-  const categories = bookCategories(book).length
-    ? bookCategories(book)
-    : [...new Map(rows.filter((row) => row.sleeve).map((row) => [row.sleeve, { id: row.sleeve as string, label: row.sector || row.sleeve as string }])).values()];
+  const present = new Set(contextSleeveIds(bookId, context));
+  const catalog = bookCategories(book);
+  const categories = [
+    ...catalog.filter((item) => present.has(item.id)),
+    ...[...present].filter((id) => !catalog.some((item) => item.id === id)).map((id) => ({ id, label: sleeveLabel(id) })),
+  ];
   const selected = categories.some((item) => item.id === category) ? category : "all";
   const scoped = selected === "all" ? all : all.filter((row) => row.sleeve === selected);
   const sum = totals(scoped);
+  const books = marketBooks(bookId, context);
+  const xirr = selected === "all"
+    ? books.inv?.xirr ?? null
+    : books.inv?.sleeves?.[selected]?.xirr ?? books.fo?.sleeves?.[selected]?.xirr ?? null;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -128,6 +135,7 @@ export function Holdings() {
         <div className="metric"><span>{sum.priced ? "Current value" : "Book value"}</span><strong><Money value={sum.value} /></strong></div>
         <div className="metric"><span>Unrealised gain</span><strong><Money value={sum.gain} signed /></strong></div>
         <div className="metric"><span>Realised gain</span><strong><Money value={sum.realised} signed /></strong></div>
+        <div className="metric"><span>XIRR</span><strong>{xirr != null ? <Percent value={xirr} /> : <span className="num">—</span>}</strong></div>
       </section>
       <div className="search-row">
         <label className="search-box">

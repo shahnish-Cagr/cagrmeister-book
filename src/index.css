@@ -346,7 +346,7 @@ main {
   background: var(--navy);
   color: #fff;
 }
-.summary-band { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 16px 8px; }
+.summary-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 16px 8px; }
 .capital-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; padding: 16px; }
 .search-row { display: flex; gap: 8px; margin-top: 16px; }
 .search-box { display: flex; flex: 1; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #829096; }
@@ -420,7 +420,7 @@ main {
 .figure-tag { display: flex; justify-content: flex-end; align-items: center; gap: 4px; color: var(--muted); font-family: var(--sans); font-size: 10px; font-weight: 600; }
 .figure-tag + .figure-tag { margin-top: 3px; }
 .summary-band .metric { padding: 0 10px; border-right: 1px solid rgba(255, 255, 255, 0.16); }
-.summary-band .metric:last-child { border: 0; }
+.summary-band .metric:last-child { border-right: 0; }
 .summary-band .metric strong,
 .summary-band .metric .num { font-size: 16px; white-space: nowrap; }
 .holding-list, .allocation-list, .reports-list { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
@@ -900,7 +900,16 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   .holding-row .return-fact:last-child { border-left: 0; padding-left: 0; }
 }
 
+@media (max-width: 900px) {
+  .summary-band { grid-template-columns: 1fr 1fr; row-gap: 12px; }
+  .summary-band .metric:nth-child(2n) { border-right: 0; }
+  .summary-band .metric:nth-child(n + 3) { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+}
+
 @media (max-width: 640px) {
+  .summary-band, .view-mobile .summary-band { grid-template-columns: 1fr 1fr; row-gap: 12px; }
+  .summary-band .metric:nth-child(2n), .view-mobile .summary-band .metric:nth-child(2n) { border-right: 0; }
+  .summary-band .metric:nth-child(n + 3), .view-mobile .summary-band .metric:nth-child(n + 3) { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
   .wealth-metrics { grid-template-columns: 1fr 1fr; gap: 12px; }
   .view-mobile .wealth-metrics { grid-template-columns: 1fr 1fr; gap: 12px; }
   .summary-band { padding: 16px 6px; }
@@ -986,7 +995,9 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   .wealth-metrics { grid-template-columns: 1fr; gap: 12px; }
 }
 
-.view-mobile .summary-band { padding: 16px 6px; }
+.view-mobile .summary-band, .view-ipad .summary-band { grid-template-columns: 1fr 1fr; row-gap: 12px; padding: 16px 6px; }
+.view-mobile .summary-band .metric:nth-child(2n), .view-ipad .summary-band .metric:nth-child(2n) { border-right: 0; }
+.view-mobile .summary-band .metric:nth-child(n + 3), .view-ipad .summary-band .metric:nth-child(n + 3) { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
 .view-mobile .summary-band .metric { padding: 0 6px; }
 .view-mobile .summary-band .metric strong,
 .view-mobile .summary-band .metric .num { font-size: 12px; }

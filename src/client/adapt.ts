@@ -274,7 +274,7 @@ function groupsOf(demo: Record<string, unknown>): FamilyGroup[] {
 }
 
 function categoriesOf(demo: Record<string, unknown>): Category[] {
-  const source = Array.isArray(demo.categories) ? demo.categories : Array.isArray(demo.sleeves) ? demo.sleeves : [];
+  const source = Array.isArray(demo.sleeves) ? demo.sleeves : [];
   return source.filter(isRecord).flatMap((row) => {
     const id = text(row.id);
     const label = text(row.label) || id;

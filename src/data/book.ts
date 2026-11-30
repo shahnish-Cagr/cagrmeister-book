@@ -208,10 +208,30 @@ export function contextName(bookId: BookId, id: ContextId): string {
 }
 
 export function marketQuote(bookId: BookId, context: ContextId): MarketQuote | null {
+  return marketBooks(bookId, context).inv;
+}
+
+export function marketBooks(bookId: BookId, context: ContextId): { inv: MarketQuote | null; fo: MarketQuote | null } {
   const market = bookById(bookId).market;
-  if (!market || context === "family") return market?.inv ?? null;
-  if (context.startsWith("g:")) return null;
-  return market.members[context]?.inv ?? null;
+  if (!market || context.startsWith("g:")) return { inv: null, fo: null };
+  if (context === "family") return { inv: market.inv, fo: market.fo };
+  const member = market.members[context];
+  return { inv: member?.inv ?? null, fo: member?.fo ?? null };
+}
+
+export function contextSleeveIds(bookId: BookId, context: ContextId): string[] {
+  const ids = new Set<string>();
+  const collect = (scope: ContextId) => {
+    const { inv, fo } = marketBooks(bookId, scope);
+    for (const id of Object.keys(inv?.sleeves ?? {})) ids.add(id);
+    for (const id of Object.keys(fo?.sleeves ?? {})) ids.add(id);
+  };
+  if (context.startsWith("g:")) {
+    for (const memberId of memberIdsFor(bookId, context) ?? []) collect(memberId);
+  } else {
+    collect(context);
+  }
+  return [...ids];
 }
 
 export function assetLabel(id: AssetId): string {
