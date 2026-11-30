@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { asOfLabel, bookById, breakdown, highlights, periodMeta, positionsFor, totals, type PeriodId } from "../data/book";
+import { asOfLabel, bookById, breakdown, highlights, marketQuote, periodMeta, positionsFor, totals, type PeriodId } from "../data/book";
 import { inr } from "../format";
 import { ConicDonut, Money, Percent, PeriodChips, Spark, seriesReturn, sliceSeries } from "../components";
 import { greeting, usePortal } from "../state";
@@ -10,6 +10,7 @@ export function Overview() {
   const rows = positionsFor(portal.bookId, portal.context);
   const all = positionsFor(portal.bookId, portal.context, false);
   const sum = totals(all);
+  const xirr = marketQuote(portal.bookId, portal.context)?.xirr ?? null;
   const facts = highlights(rows, all);
   const assets = breakdown(rows, "asset", portal.bookId);
   const largestSector = [...breakdown(rows, "sector", portal.bookId)].sort((a, b) => b.weight - a.weight)[0];
@@ -79,6 +80,10 @@ export function Overview() {
           <div className="metric">
             <span>Realised gain</span>
             <strong><Money value={sum.realised} signed /></strong>
+          </div>
+          <div className="metric">
+            <span>XIRR</span>
+            <strong>{xirr != null ? <Percent value={xirr} /> : <span className="num">—</span>}</strong>
           </div>
         </div>
       </section>
