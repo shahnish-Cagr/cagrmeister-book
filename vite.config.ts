@@ -114,7 +114,13 @@ export default defineConfig({
   },
   server: {
     port: 5174,
-    host: "127.0.0.1",
+    host: true,
+    allowedHosts: true,
     watch: { ignored: ["**/client_wise_data/**"] },
+  },
+  preview: {
+    port: 4173,
+    host: true,
+    allowedHosts: true,
   },
 });
