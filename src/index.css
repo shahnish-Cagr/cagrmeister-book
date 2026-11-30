@@ -309,6 +309,58 @@ main {
 .donut b { font-family: var(--mono); font-size: 16px; font-weight: 600; }
 .large-donut b { font-size: 20px; }
 .large-donut .num { font-size: 20px; font-weight: 600; }
+.allocation-main.with-legend { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 4px 0 8px; container-type: inline-size; }
+.family-stage { position: relative; display: flex; align-items: flex-start; justify-content: center; width: 100%; min-width: 0; padding-block: 32px; }
+.family-stage .donut-chart.roomy { width: 300px; max-width: 100%; flex: 0 1 300px; min-width: 0; height: auto; aspect-ratio: 1; margin: 0; align-self: flex-start; }
+.family-stage .donut-chart.roomy svg.ring { width: 100%; height: auto; aspect-ratio: 1; }
+.callout-slot { display: flex; align-items: center; align-self: flex-start; min-width: 0; min-height: 0; white-space: nowrap; }
+.callout-slot.left { justify-content: flex-end; }
+.callout-slot.right { justify-content: flex-start; }
+.callout-slot:not(.on) { width: 0; overflow: hidden; }
+.callout-slot.on { flex: 0 0 auto; z-index: 1; }
+.callout-slot.on.right { padding-left: 48px; }
+.callout-slot.on.left { padding-right: 48px; }
+.callout-slot .num { color: #8b9ca3; font-size: 14px; font-weight: 600; }
+.callout-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.callout-layer polyline { fill: none; stroke: #a9b6bb; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.callout-layer polygon { fill: #a9b6bb; }
+@container (max-width: 520px) {
+  .family-stage { padding-block: 16px; }
+  .family-stage .donut-chart.roomy { width: clamp(108px, calc(100% - 196px), 210px); flex: none; max-width: none; margin-inline: auto; }
+  .callout-slot { position: absolute; width: auto; max-width: 46%; }
+  .callout-slot.left { left: 0; right: auto; justify-content: flex-start; }
+  .callout-slot.right { right: 0; left: auto; justify-content: flex-end; }
+  .callout-slot:not(.on) { display: none; }
+  .callout-slot.on.right { padding-left: 8px; }
+  .callout-slot.on.left { padding-right: 8px; }
+  .callout-slot .num { font-size: 10px; }
+  .side-legend button { min-width: 0; }
+  .legend-hint { max-width: 100%; padding: 0 8px; }
+}
+@container (min-width: 640px) {
+  .family-stage .donut-chart.roomy { width: 340px; flex-basis: 340px; }
+  .callout-slot.on.right { padding-left: 96px; }
+  .callout-slot.on.left { padding-right: 96px; }
+}
+.donut-chart { position: relative; width: min(220px, 100%); aspect-ratio: 1; }
+.donut-chart.roomy { width: min(280px, 100%); justify-self: center; }
+.donut-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.donut-chart path { cursor: pointer; }
+.donut-chart text { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.side-legend { display: flex; flex-flow: row wrap; justify-content: center; gap: 4px 8px; width: 100%; min-width: 0; }
+.side-legend button { display: flex; align-items: center; gap: 8px; width: auto; max-width: 100%; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--navy); font: inherit; text-align: left; }
+.side-legend button.on span { text-decoration: underline; text-decoration-color: #287b78; text-decoration-thickness: 2.5px; text-underline-offset: 4px; }
+.side-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.side-legend span { min-width: 0; overflow: hidden; color: var(--navy); font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.legend-hint { margin: 2px 0 0; max-width: 320px; color: #a9b6bb; font-size: 12px; font-weight: 400; line-height: 1.45; text-align: center; }
+.donut-center { position: absolute; inset: 27%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; pointer-events: none; }
+.donut-center b, .donut-center .num { font-family: var(--mono); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.donut-chart.roomy .donut-center b, .donut-chart.roomy .donut-center .num { font-size: 16px; font-weight: 600; }
+.donut-center span { max-width: 92%; color: var(--muted); font-size: 11px; line-height: 1.2; }
+@container (max-width: 520px) {
+  .donut-chart.roomy .donut-center b, .donut-chart.roomy .donut-center .num { font-size: 11px; white-space: nowrap; }
+  .donut-center span { font-size: 10px; white-space: nowrap; }
+}
 .donut span, .allocation-legend span { color: var(--muted); font-size: 10px; }
 .allocation-legend { display: flex; flex: 1; flex-direction: column; gap: 10px; }
 .allocation-legend > div { display: grid; grid-template-columns: 7px 1fr auto; align-items: center; gap: 7px; }

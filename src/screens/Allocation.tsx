@@ -55,6 +55,8 @@ export function Allocation() {
           onPick={setPicked}
           centerValue={portfolio}
           centerLabel="Total value"
+          roomy
+          legend
         />
       ) : null}
 
@@ -98,6 +100,8 @@ export function Allocation() {
           onPick={setPicked}
           centerValue={portfolio}
           centerLabel="Family value"
+          roomy
+          legend
         />
       ) : null}
     </div>
@@ -110,12 +114,16 @@ function SliceDonut({
   onPick,
   centerValue,
   centerLabel,
+  roomy = false,
+  legend = false,
 }: {
   rows: { id: string; label: string; value: number; weight: number }[];
   picked: string | null;
   onPick: (id: string | null) => void;
   centerValue: number;
   centerLabel: string;
+  roomy?: boolean;
+  legend?: boolean;
 }) {
   const chosen = rows.find((row) => row.id === picked) ?? null;
   function toggle(id: string) {
@@ -125,11 +133,13 @@ function SliceDonut({
     <>
       <ConicDonut
         large
-        legend={false}
+        roomy={roomy}
+        legend={legend}
+        picked={picked}
         onPick={toggle}
-        slices={rows.map((row) => ({ id: row.id, label: row.label, weight: row.weight }))}
+        slices={rows.map((row) => ({ id: row.id, label: row.label, weight: row.weight, amount: legend ? row.value : undefined }))}
         center={
-          chosen ? (
+          !legend && chosen ? (
             <>
               <b className="num">{pct(chosen.weight, 1)}</b>
               <span>{chosen.label}</span>
@@ -142,19 +152,21 @@ function SliceDonut({
           )
         }
       />
-      <div className="allocation-list">
-        {rows.map((row, index) => (
-          <button key={row.id} type="button" className={picked === row.id ? "on" : ""} onClick={() => toggle(row.id)}>
-            <i style={{ background: RING[index % RING.length] }} />
-            <div>
-              <strong>{row.label}</strong>
-              <span><Money value={row.value} /></span>
-            </div>
-            <b className="num">{pct(row.weight, 1)}</b>
-            <Caret />
-          </button>
-        ))}
-      </div>
+      {legend ? null : (
+        <div className="allocation-list">
+          {rows.map((row, index) => (
+            <button key={row.id} type="button" className={picked === row.id ? "on" : ""} onClick={() => toggle(row.id)}>
+              <i style={{ background: RING[index % RING.length] }} />
+              <div>
+                <strong>{row.label}</strong>
+                <span><Money value={row.value} /></span>
+              </div>
+              <b className="num">{pct(row.weight, 1)}</b>
+              <Caret />
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }

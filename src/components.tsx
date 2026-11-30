@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CartesianGrid, Cell, Legend, Line, LineChart as ReLine, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { inr, longDate, pct, rupee, signedPct, signedRupee, units } from "./format";
@@ -246,16 +246,34 @@ function shortAxisDate(iso: string) {
 
 const RING = ["#132f43", "#287b78", "#7aa9a0", "#c6a969", "#cbd3d7", "#1c435d"];
 
+type AmountCallout = {
+  width: number;
+  height: number;
+  points: string;
+  head: string;
+  top: number;
+  anchor: number;
+  sideWidth: number | null;
+};
+
+function sliceSide(start: number, end: number) {
+  return (start + end) / 2 < 0.5 ? "right" : "left";
+}
+
 export function ConicDonut({
   slices,
   large = false,
+  roomy = false,
   legend = true,
+  picked = null,
   center,
   onPick,
 }: {
-  slices: { id: string; label: string; weight: number }[];
+  slices: { id: string; label: string; weight: number; amount?: number }[];
   large?: boolean;
+  roomy?: boolean;
   legend?: boolean;
+  picked?: string | null;
   center?: ReactNode;
   onPick?: (id: string) => void;
 }) {
@@ -269,6 +287,70 @@ export function ConicDonut({
   });
   const top = [...stops].sort((a, b) => b.weight - a.weight)[0];
   const background = `conic-gradient(${stops.map((slice) => `${slice.color} ${slice.start * 100}% ${slice.end * 100}%`).join(", ")})`;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const chosenSlice = stops.find((slice) => slice.id === picked && slice.amount != null);
+  const calloutSide = chosenSlice ? sliceSide(chosenSlice.start, chosenSlice.end) : null;
+  const [callout, setCallout] = useState<AmountCallout | null>(null);
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !chosenSlice || !calloutSide) {
+      setCallout(null);
+      return;
+    }
+    const place = () => {
+      const ring = stage.querySelector("svg.ring");
+      const slot = stage.querySelector(".callout-slot.on");
+      const amount = slot?.querySelector(".num");
+      if (!ring || !slot || !amount) return;
+      const stageBox = stage.getBoundingClientRect();
+      const ringBox = ring.getBoundingClientRect();
+      const amountBox = amount.getBoundingClientRect();
+      const styles = getComputedStyle(slot);
+      const shaft = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+      const sideWidth = Math.round(amountBox.width + shaft);
+      const compact = stageBox.width < 520;
+      const nextWidth = !compact && stageBox.width >= sideWidth * 2 + 300 ? sideWidth : null;
+      if ((callout?.sideWidth ?? null) !== nextWidth) {
+        setCallout({ width: 0, height: 0, points: "", head: "", top: 0, anchor: 0, sideWidth: nextWidth });
+        return;
+      }
+      const scale = ringBox.width / 200;
+      const mid = ((chosenSlice.start + chosenSlice.end) / 2) * Math.PI * 2;
+      const x1 = ringBox.left - stageBox.left + (100 + Math.sin(mid) * 94) * scale;
+      const y1 = ringBox.top - stageBox.top + (100 - Math.cos(mid) * 94) * scale;
+      const contentTop = ringBox.top - stageBox.top;
+      const cy = contentTop + ringBox.height / 2;
+      const outward = calloutSide === "right" ? 1 : -1;
+      const halfH = amountBox.height / 2;
+      let yLabel = y1 + (y1 < cy ? -1 : 1) * (compact ? 14 : 28);
+      yLabel = Math.max(halfH, Math.min(stageBox.height - halfH, yLabel));
+      const anchor = yLabel - halfH;
+      const top = anchor - contentTop;
+      const x2 = calloutSide === "right" ? amountBox.left - stageBox.left - 2 : amountBox.right - stageBox.left + 2;
+      const gap = Math.abs(x2 - x1);
+      const bend = compact ? Math.max(8, Math.min(14, gap * 0.34)) : Math.max(16, Math.min(30, gap * 0.42));
+      const elbowX = x1 + outward * bend;
+      const aim = Math.atan2(y1 - yLabel, x1 - elbowX);
+      const length = compact ? 8 : 12;
+      const wing = compact ? 2.4 : 3.6;
+      const baseX = x1 - Math.cos(aim) * length;
+      const baseY = y1 - Math.sin(aim) * length;
+      const px = -Math.sin(aim);
+      const py = Math.cos(aim);
+      setCallout({
+        width: stageBox.width,
+        height: stageBox.height,
+        points: `${baseX},${baseY} ${elbowX},${yLabel} ${x2},${yLabel}`,
+        head: `${x1},${y1} ${baseX + px * wing},${baseY + py * wing} ${baseX - px * wing},${baseY - py * wing}`,
+        top,
+        anchor,
+        sideWidth: nextWidth,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [picked, calloutSide, callout?.sideWidth, chosenSlice?.start, chosenSlice?.end, chosenSlice?.amount]);
   function pick(event: MouseEvent<HTMLDivElement>) {
     if (!onPick) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -281,23 +363,55 @@ export function ConicDonut({
     const slice = stops.find((item) => at >= item.start && at < item.end) ?? (at >= stops[stops.length - 1].end ? stops[stops.length - 1] : null);
     if (slice) onPick(slice.id);
   }
+  const hole = center ?? (
+    <>
+      <b className="num">{pct(top.weight, 1)}</b>
+      <span>{top.label}</span>
+    </>
+  );
   return (
-    <div className={large ? "allocation-main" : "allocation-preview"}>
-      <div
-        className={large ? "donut large-donut" : "donut"}
-        style={{ background }}
-        onClick={pick}
-      >
-        <div onClick={(event) => event.stopPropagation()}>
-          {center ?? (
-            <>
-              <b className="num">{pct(top.weight, 1)}</b>
-              <span>{top.label}</span>
-            </>
-          )}
+    <div className={`${large ? "allocation-main" : "allocation-preview"}${legend && large ? " with-legend" : ""}`}>
+      {large && legend ? (
+        <div className="family-stage" ref={stageRef}>
+          {calloutSide ? (
+            <div className={`callout-slot left${calloutSide === "left" ? " on" : ""}`} style={{ width: calloutSide === "left" ? undefined : callout?.sideWidth ?? undefined, marginTop: calloutSide === "left" && callout?.sideWidth != null ? callout.top : undefined, top: calloutSide === "left" && callout?.sideWidth == null ? callout?.anchor : undefined }}>
+              {calloutSide === "left" && chosenSlice ? <Money value={chosenSlice.amount ?? 0} /> : null}
+            </div>
+          ) : null}
+          <SliceRing stops={stops} picked={picked} onPick={onPick} roomy={roomy} hole={hole} />
+          {calloutSide ? (
+            <div className={`callout-slot right${calloutSide === "right" ? " on" : ""}`} style={{ width: calloutSide === "right" ? undefined : callout?.sideWidth ?? undefined, marginTop: calloutSide === "right" && callout?.sideWidth != null ? callout.top : undefined, top: calloutSide === "right" && callout?.sideWidth == null ? callout?.anchor : undefined }}>
+              {calloutSide === "right" && chosenSlice ? <Money value={chosenSlice.amount ?? 0} /> : null}
+            </div>
+          ) : null}
+          {callout?.points ? (
+            <svg className="callout-layer" viewBox={`0 0 ${callout.width} ${callout.height}`} preserveAspectRatio="none">
+              <polyline points={callout.points} />
+              <polygon points={callout.head} />
+            </svg>
+          ) : null}
         </div>
-      </div>
-      {legend ? <div className="allocation-legend">
+      ) : null}
+      {large && !legend ? <SliceRing stops={stops} picked={picked} onPick={onPick} roomy={roomy} hole={hole} /> : null}
+      {!large ? (
+        <div className="donut" style={{ background }} onClick={pick}>
+          <div onClick={(event) => event.stopPropagation()}>{hole}</div>
+        </div>
+      ) : null}
+      {legend && large ? (
+        <>
+          <div className="side-legend">
+            {stops.map((slice) => (
+              <button key={slice.id} type="button" className={picked === slice.id ? "on" : ""} aria-pressed={picked === slice.id} onClick={() => onPick?.(slice.id)}>
+                <i style={{ background: slice.color }} />
+                <span>{slice.label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="legend-hint">Click a slice or a name to see its amount. Click again to clear it.</p>
+        </>
+      ) : null}
+      {legend && !large ? <div className="allocation-legend">
         {stops.map((slice) => (
           <div key={slice.id}>
             <i style={{ background: slice.color }} />
@@ -308,6 +422,73 @@ export function ConicDonut({
       </div> : null}
     </div>
   );
+}
+
+function SliceRing({
+  stops,
+  picked,
+  onPick,
+  roomy,
+  hole,
+}: {
+  stops: { id: string; color: string; start: number; end: number; weight: number }[];
+  picked?: string | null;
+  onPick?: (id: string) => void;
+  roomy: boolean;
+  hole: ReactNode;
+}) {
+  return (
+    <div className={roomy ? "donut-chart roomy" : "donut-chart"}>
+      <svg className="ring" viewBox="0 0 200 200" role="img" aria-label="Allocation">
+        {stops.map((slice) => {
+          const chosen = picked === slice.id;
+          const mid = ((slice.start + slice.end) / 2) * Math.PI * 2;
+          const shift = chosen ? 8 : 0;
+          const radius = chosen ? 68 : 64;
+          const tight = slice.end - slice.start < 0.16;
+          return (
+            <g
+              key={slice.id}
+              transform={`translate(${Math.sin(mid) * shift} ${-Math.cos(mid) * shift})`}
+              opacity={picked && !chosen ? 0.38 : 1}
+            >
+              <path
+                d={ringPath(slice.start, slice.end, chosen ? 86 : 78, 50)}
+                fill={slice.color}
+                fillRule="evenodd"
+                onClick={() => onPick?.(slice.id)}
+              />
+              {chosen ? (
+                <text
+                  x={100 + Math.sin(mid) * radius}
+                  y={100 - Math.cos(mid) * radius}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={tight ? 8 : 11}
+                  fill={slice.color === "#c6a969" || slice.color === "#cbd3d7" ? "#132f43" : "#fff"}
+                >
+                  {pct(slice.weight, tight ? 0 : 1)}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="donut-center">{hole}</div>
+    </div>
+  );
+}
+
+function ringPath(start: number, end: number, outer: number, inner: number) {
+  const sweep = Math.min(1, end - start);
+  if (sweep >= 0.999) {
+    return `M 100 ${100 - outer} A ${outer} ${outer} 0 1 1 100 ${100 + outer} A ${outer} ${outer} 0 1 1 100 ${100 - outer} M 100 ${100 - inner} A ${inner} ${inner} 0 1 0 100 ${100 + inner} A ${inner} ${inner} 0 1 0 100 ${100 - inner}`;
+  }
+  const a0 = start * Math.PI * 2;
+  const a1 = end * Math.PI * 2;
+  const large = sweep > 0.5 ? 1 : 0;
+  const point = (radius: number, angle: number) => `${100 + Math.sin(angle) * radius} ${100 - Math.cos(angle) * radius}`;
+  return `M ${point(outer, a0)} A ${outer} ${outer} 0 ${large} 1 ${point(outer, a1)} L ${point(inner, a1)} A ${inner} ${inner} 0 ${large} 0 ${point(inner, a0)} Z`;
 }
 
 export function Spark({
