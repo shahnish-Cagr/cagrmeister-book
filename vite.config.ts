@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataRoot = path.resolve(root, "client_wise_data");
@@ -108,7 +109,22 @@ function send(res: ServerResponse, status: number, body: unknown) {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), clientBooks()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    clientBooks(),
+    VitePWA({
+      registerType: "autoUpdate",
+      manifest: false,
+      includeAssets: ["icon.svg", "manifest.webmanifest"],
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
+        navigateFallback: "index.html",
+        navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   resolve: {
     dedupe: ["react", "react-dom", "react-router"],
   },
