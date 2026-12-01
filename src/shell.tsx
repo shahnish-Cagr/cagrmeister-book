@@ -1,7 +1,7 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, Link } from "react-router";
 import { BOOKS, bookById, bookGroups, contextName, findPosition, positionsFor, totals, type BookId, type ContextId } from "./data/book";
 import { Money, Sheet } from "./components";
-import { usePersistedState } from "./persist";
 import logo from "./assets/logo.png";
 import { usePortal } from "./state";
 
@@ -19,22 +19,12 @@ const MORE = [
   { to: "/settings", label: "Settings" },
 ];
 
-type Preview = "mobile" | "ipad" | "computer";
+type Layout = "mobile" | "ipad" | "computer";
 
-const PREVIEW: { id: Preview; label: string; icon: typeof PhoneIcon }[] = [
-  { id: "mobile", label: "Mobile", icon: PhoneIcon },
-  { id: "ipad", label: "iPad", icon: TabletIcon },
-  { id: "computer", label: "Computer", icon: MonitorIcon },
-];
-
-function initialPreview(): Preview {
-  if (window.innerWidth >= 1100) return "computer";
+function viewportLayout(): Layout {
+  if (window.innerWidth >= 900) return "computer";
   if (window.innerWidth >= 700) return "ipad";
   return "mobile";
-}
-
-function isPreview(value: unknown): value is Preview {
-  return value === "mobile" || value === "ipad" || value === "computer";
 }
 
 export function Shell() {
@@ -61,10 +51,15 @@ export function Shell() {
           : location.pathname === "/settings"
             ? { to: "/more", title: "Settings" }
             : null;
-  const [preview, setPreview] = usePersistedState(portal.code, "preview", initialPreview(), isPreview);
+  const [layout, setLayout] = useState(viewportLayout);
+  useEffect(() => {
+    const apply = () => setLayout(viewportLayout());
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, []);
 
   return (
-    <div className={`app-shell view-${preview}`}>
+    <div className={`app-shell view-${layout}`}>
       <aside className="desktop-nav">
         <div className="desktop-brand">
           <img src={logo} alt="CAGRMEISTER" className="sidebar-logo" />
@@ -87,17 +82,6 @@ export function Shell() {
         </div>
       </aside>
       <main>
-        <div className="device-bar" aria-label="Preview layout">
-          <span>Preview</span>
-          <div>
-            {PREVIEW.map((item) => (
-              <button key={item.id} type="button" className={preview === item.id ? "active" : ""} onClick={() => setPreview(item.id)}>
-                <item.icon />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
         {portal.offline ? <p className="offline-banner">You're offline. Your last synced portfolio is available.</p> : null}
         <header className="top-header">
           <div className="header-left">
@@ -277,30 +261,6 @@ function BackIcon() {
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
       <path d="m15 18-6-6 6-6" />
       <path d="M9 12h11" />
-    </svg>
-  );
-}
-function PhoneIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="7" y="2" width="10" height="20" rx="2" />
-      <path d="M11 18h2" />
-    </svg>
-  );
-}
-function TabletIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="4" y="2" width="16" height="20" rx="2" />
-      <path d="M11 18h2" />
-    </svg>
-  );
-}
-function MonitorIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="2" y="3" width="20" height="14" rx="2" />
-      <path d="M8 21h8M12 17v4" />
     </svg>
   );
 }
