@@ -795,8 +795,7 @@ button.switch i { display: block; width: 16px; height: 16px; border-radius: 50%;
 button.switch.on { background: var(--teal); }
 button.switch.on i { transform: translateX(16px); }
 .company-footer { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 22px 0 8px; color: var(--muted); text-align: center; }
-.company-footer .brand-mark { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
-.company-footer strong { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.company-footer img { width: auto; max-width: 100%; height: 22px; }
 .company-footer span { font-size: 11px; }
 .primary { width: 100%; margin-top: 16px; padding: 12px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 600; }
 .sign-out { width: 100%; margin-top: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--down); font-weight: 600; }
@@ -823,13 +822,17 @@ details p { margin-top: 6px; }
 .gate { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px 16px; }
 main.gate { width: 100%; max-width: none; margin: 0; background: #fbfbf9; }
 .gate.restore { flex-direction: column; gap: 14px; }
-.gate.restore .mark { height: 28px; }
+.gate.restore .mark { width: auto; max-width: 100%; height: 24px; }
 .gate.restore p { color: var(--muted); font-size: 14px; }
 .gate-card { display: flex; flex-direction: column; justify-content: center; gap: 28px; width: min(420px, 100%); min-height: min(500px, calc(100vh - 48px)); padding: 48px 28px; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
 .gate-brand, .gate-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.gate-card .mark { align-self: center; height: 28px; }
+.gate-card .mark { align-self: center; width: auto; max-width: 100%; height: 26px; }
 .gate-card input { font-family: var(--mono); font-weight: 600; letter-spacing: 0.14em; }
 .gate-card input, .gate-card .primary { min-height: 44px; }
+.code-entry { position: relative; display: block; }
+.code-entry input { width: 100%; padding-right: 48px; }
+.code-eye { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: var(--muted); }
+.code-eye svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .gate-error { color: var(--down); font-size: 13px; }
 
 .holding-row > svg,
@@ -904,10 +907,8 @@ main.gate { width: 100%; max-width: none; margin: 0; background: #fbfbf9; }
     background: var(--navy);
     color: #fff;
   }
-  .desktop-brand { display: flex; align-items: center; gap: 11px; padding: 0 8px 32px; }
-  .desktop-brand .brand-mark { background: #fff; color: var(--navy); }
-  .desktop-brand strong { font-family: var(--display); font-size: 14px; font-weight: 700; letter-spacing: 0.12em; }
-  .desktop-brand span { color: #9fb1ba; font-size: 7px; letter-spacing: 0.18em; }
+  .desktop-brand { display: flex; justify-content: center; padding: 4px 0 28px; }
+  .sidebar-logo { display: block; width: 132px; height: auto; padding: 6px 8px; border-radius: 10px; background: #fff; }
   .desktop-nav nav { display: flex; flex-direction: column; gap: 5px; }
   .desktop-nav nav a { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 11px; color: #a9bac2; font-size: 12px; }
   .desktop-nav nav a.active { background: rgba(255, 255, 255, 0.07); color: #fff; }

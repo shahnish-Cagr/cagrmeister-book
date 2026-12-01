@@ -1,4 +1,5 @@
 import { useState } from "react";
+import logo from "../assets/logo.png";
 import { FIRM, PERIODS, VALUATION_NOTE, bookById, contextName, type PeriodId } from "../data/book";
 import { Notice, Sheet } from "../components";
 import { usePortal } from "../state";
@@ -45,7 +46,7 @@ export function Settings() {
         <div>
           <strong>{name}</strong>
           <span>{subtitle}</span>
-          <small>Password <span className="num">••••••••</span></small>
+          <small>Code <span className="num">••••••••</span></small>
         </div>
       </section>
 
@@ -137,8 +138,7 @@ export function Settings() {
       </section>
 
       <div className="company-footer">
-        <div className="brand-mark">C</div>
-        <strong>{FIRM}</strong>
+        <img src={logo} alt="CAGRMEISTER" />
         <span>Reporting with clarity · Preview</span>
       </div>
 
@@ -173,7 +173,7 @@ export function Settings() {
         <div className="confirm-back" onClick={() => setConfirm(false)}>
           <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="sign-out-title" onClick={(event) => event.stopPropagation()}>
             <h2 id="sign-out-title">Sign out?</h2>
-            <p>Your password will be needed to open this book again.</p>
+            <p>Your code will be needed to open this book again.</p>
             <div className="button-row">
               <button type="button" onClick={() => setConfirm(false)}>Stay</button>
               <button type="button" className="sign-out" onClick={portal.signOut}>Sign out</button>

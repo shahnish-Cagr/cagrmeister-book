@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation, Link } from "react-router";
 import { BOOKS, bookById, bookGroups, contextName, findPosition, positionsFor, totals, type BookId, type ContextId } from "./data/book";
 import { Money, Sheet } from "./components";
 import { usePersistedState } from "./persist";
+import logo from "./assets/ardeko-logo.jpeg";
 import { usePortal } from "./state";
 
 const PRIMARY = [
@@ -66,11 +67,7 @@ export function Shell() {
     <div className={`app-shell view-${preview}`}>
       <aside className="desktop-nav">
         <div className="desktop-brand">
-          <div className="brand-mark">C</div>
-          <div>
-            <strong>CAGRMEISTER</strong>
-            <span>PORTFOLIO</span>
-          </div>
+          <img src={logo} alt="Ardeko" className="sidebar-logo" />
         </div>
         <nav>
           {PRIMARY.map((item) => (
