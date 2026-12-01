@@ -29,6 +29,26 @@ async function post(path: string, code: string): Promise<Response> {
   });
 }
 
+export async function downloadPortfolioReport(code: string, year: number, endYear: number) {
+  const response = await fetch("/api/client/report", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, year, endYear }),
+  });
+  if (response.status === 404) return "missing" as const;
+  if (!response.ok) return "failed" as const;
+  const blob = await response.blob();
+  const named = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
+  const file = named?.[1] || `Portfolio report ${year}.pdf`;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file;
+  link.click();
+  URL.revokeObjectURL(url);
+  return "saved" as const;
+}
+
 export async function loadClient(code: string, savedUpdatedAt: string | null, savedOutput: unknown | null): Promise<LoadResult> {
   if (!isPassword(code)) return { kind: "missing" };
   let response: Response;

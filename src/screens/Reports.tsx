@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { downloadPortfolioReport } from "../client/api";
 import { bookById, transactionsFor } from "../data/book";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
@@ -26,11 +27,9 @@ function isReportChoice(value: unknown): value is ReportChoice {
 }
 
 const REPORTS = [
-  { id: "statement", title: "Portfolio statement", note: "Complete portfolio summary and valuation", format: "PDF" },
-  { id: "holdings", title: "Holdings report", note: "Detailed position-level holdings", format: "CSV" },
-  { id: "performance", title: "Performance report", note: "Returns and benchmark comparison", format: "PDF" },
-  { id: "transactions", title: "Transaction report", note: "All portfolio activity for the period", format: "CSV" },
-  { id: "allocation", title: "Asset allocation report", note: "Exposure across assets and sectors", format: "PDF" },
+  { id: "portfolio", title: "Portfolio report", note: "Complete portfolio summary and valuation", format: "PDF", stored: true },
+  { id: "holdings", title: "Holdings report", note: "Detailed position-level holdings", format: "CSV", stored: false },
+  { id: "performance", title: "Performance report", note: "Returns and benchmark comparison", format: "PDF", stored: false },
 ];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -64,6 +63,8 @@ export function Reports() {
   const setFrom = (from: string | null) => patch({ from });
   const setTo = (to: string | null) => patch({ to });
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<"missing" | "failed" | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,6 +77,11 @@ export function Reports() {
   }, [open]);
 
   const fy = fyOptions.includes(fyPick) ? fyPick : fyOptions[0];
+  const years = selectedYears(mode, fy, monthPick, from, to);
+  const yearKey = years ? `${years.start}-${years.end}` : "";
+  useEffect(() => {
+    setNotice(null);
+  }, [yearKey]);
   const shownYear = monthYears.includes(browseYear) ? browseYear : monthYears[0];
   const period = mode === "fy"
     ? fyRange(fy, asOf)
@@ -88,7 +94,7 @@ export function Reports() {
       <header className="page-heading">
         <p className="eyebrow">Documents</p>
         <h1>Reports</h1>
-        <p>Statements and portfolio exports</p>
+        <p>Portfolio reports</p>
       </header>
       <div className="report-anchor" ref={anchor}>
         <button type="button" className="report-period" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -141,16 +147,31 @@ export function Reports() {
               <strong>{report.title}</strong>
               <span>{report.note}</span>
             </span>
-            <button type="button">
+            <button
+              type="button"
+              disabled={!report.stored || saving || (report.stored && years == null)}
+              onClick={() => {
+                if (!portal.code || !years) return;
+                setSaving(true);
+                setNotice(null);
+                void downloadPortfolioReport(portal.code, years.start, years.end).then((result) => {
+                  setSaving(false);
+                  if (result === "missing") setNotice("missing");
+                  else if (result !== "saved") setNotice("failed");
+                });
+              }}
+            >
               <DownloadIcon />
               <span>{report.format}</span>
             </button>
           </div>
         ))}
       </div>
-      <p className="method-note with-icon">
+      <p className={notice ? "method-note with-icon alert" : "method-note with-icon"} role={notice ? "status" : undefined}>
         <InfoIcon />
-        Report generation is represented for this frontend prototype. No file will be downloaded.
+        {notice === "missing" && years ? (
+          <>No portfolio report is stored for {years.start === years.end ? <span className="num">{years.start}</span> : <>FY <span className="num">{years.start}</span>-<span className="num">{years.end}</span></>}.</>
+        ) : notice === "failed" ? "The portfolio report could not be downloaded." : "The portfolio report downloads for the year you select. Holdings and performance reports are not available yet."}
       </p>
     </>
   );
@@ -256,6 +277,18 @@ function PeriodChoices({
       </section>
     </>
   );
+}
+
+function selectedYears(mode: ReportChoice["mode"], fy: number, monthPick: string, from: string | null, to: string | null) {
+  if (mode === "fy") return { start: fy, end: fy + 1 };
+  if (mode === "month") {
+    const year = Number(monthPick.slice(0, 4));
+    return Number.isInteger(year) ? { start: year, end: year } : null;
+  }
+  const iso = to ?? from;
+  if (!iso) return null;
+  const year = Number(iso.slice(0, 4));
+  return Number.isInteger(year) ? { start: year, end: year } : null;
 }
 
 function financialYears(earliest: string, asOf: string) {

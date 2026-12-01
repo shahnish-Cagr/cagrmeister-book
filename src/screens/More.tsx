@@ -4,7 +4,7 @@ import logo from "../assets/logo.png";
 const LINKS = [
   { to: "/allocation", title: "Allocation", note: "Assets, sectors and concentration", icon: PieIcon },
   { to: "/family", title: "Family portfolio", note: "Members and consolidated wealth", icon: PeopleIcon },
-  { to: "/reports", title: "Reports", note: "Statements and exports", icon: FileIcon },
+  { to: "/reports", title: "Reports", note: "Portfolio reports", icon: FileIcon },
   { to: "/settings", title: "Settings", note: "Preferences, security and support", icon: GearIcon },
 ];
 

@@ -744,8 +744,10 @@ main {
 .report-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 9px; background: #eaf0f1; color: #5d737c; }
 .reports-list strong { display: block; color: var(--navy); font-size: 14px; font-weight: 700; }
 .reports-list strong + span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-.reports-list button { display: inline-flex; align-items: center; gap: 3px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: #49616c; font-size: 11px; }
+.reports-list button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 44px; min-height: 44px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: #49616c; font-size: 11px; }
+.reports-list button:disabled { color: #b7c2c6; }
 .method-note.with-icon { display: flex; align-items: flex-start; gap: 8px; }
+.method-note.alert { color: #8f4a44; background: #fdf3f1; border: 1px solid #f0d4d0; }
 .method-note.with-icon svg { flex: none; margin-top: 1px; }
 .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--line); }
 .stat-row + .stat-row { margin-top: 12px; }

@@ -13,7 +13,7 @@ const dataRoot = path.resolve(root, "client_wise_data");
 function clientBooks(): Plugin {
   const handle = async (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => {
     const url = req.url?.split("?")[0];
-    if (url !== "/api/client/version" && url !== "/api/client/data") {
+    if (url !== "/api/client/version" && url !== "/api/client/data" && url !== "/api/client/report") {
       next();
       return;
     }
@@ -22,7 +22,7 @@ function clientBooks(): Plugin {
       return;
     }
     try {
-      const body = JSON.parse(await readBody(req)) as { code?: unknown };
+      const body = JSON.parse(await readBody(req)) as { code?: unknown; year?: unknown; endYear?: unknown };
       const code = typeof body.code === "string" ? body.code.trim() : "";
       if (!/^[A-Za-z][A-Za-z]*_[0-9]{4}$/.test(code)) {
         send(res, 404, { error: "not-found" });
@@ -31,6 +31,21 @@ function clientBooks(): Plugin {
       const located = locate(code);
       if (!located) {
         send(res, 404, { error: "not-found" });
+        return;
+      }
+      if (url === "/api/client/report") {
+        const year = yearOf(body.year);
+        const endYear = yearOf(body.endYear) ?? year;
+        if (year == null || endYear == null) {
+          send(res, 404, { error: "not-found" });
+          return;
+        }
+        const file = portfolioReport(path.dirname(located.book), year, endYear);
+        if (!file) {
+          send(res, 404, { error: "not-found" });
+          return;
+        }
+        sendFile(res, file);
         return;
       }
       const version = JSON.parse(fs.readFileSync(located.versionPath, "utf8")) as Record<string, unknown>;
@@ -70,6 +85,40 @@ function locate(password: string) {
   return { book, versionPath };
 }
 
+function yearOf(value: unknown) {
+  const year = typeof value === "number" ? value : Number(value);
+  return Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : null;
+}
+
+function portfolioReport(clientDir: string, year: number, endYear: number) {
+  const dir = path.resolve(clientDir, "reports");
+  const root = path.resolve(dataRoot);
+  if (dir !== root && !dir.startsWith(root + path.sep)) return null;
+  if (!fs.existsSync(dir)) return null;
+  const span = `${year}-${endYear}`;
+  const short = `${year}-${String(endYear).slice(2)}`;
+  const files = fs.readdirSync(dir).filter((name) => name.toLowerCase().endsWith(".pdf"));
+  const ranked = files.map((name) => {
+    const lower = name.toLowerCase();
+    let score = 0;
+    if (lower.includes(span) || lower.includes(short)) score += 10;
+    if (lower === `${year}.pdf` || lower === `${endYear}.pdf`) score += 8;
+    if (hasYear(lower, year)) score += 5;
+    if (endYear !== year && hasYear(lower, endYear)) score += 3;
+    if (lower.includes("portfolio")) score += 1;
+    return { name, score };
+  }).filter((item) => item.score >= 5);
+  ranked.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const chosen = ranked[0];
+  if (!chosen) return null;
+  const file = path.resolve(dir, chosen.name);
+  return file.startsWith(dir + path.sep) ? file : null;
+}
+
+function hasYear(name: string, year: number) {
+  return new RegExp(`(?:^|[^0-9])${year}(?:[^0-9]|$)`).test(name);
+}
+
 function publicVersion(version: Record<string, unknown>, file: string) {
   const text = (camel: string, snake: string) => {
     const value = version[camel] ?? version[snake];
@@ -106,6 +155,15 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.setHeader("content-type", "application/json");
   res.setHeader("cache-control", "no-store");
   res.end(JSON.stringify(body));
+}
+
+function sendFile(res: ServerResponse, file: string) {
+  const name = path.basename(file).replace(/["\r\n]/g, "");
+  res.statusCode = 200;
+  res.setHeader("content-type", "application/pdf");
+  res.setHeader("content-disposition", `attachment; filename="${name}"`);
+  res.setHeader("cache-control", "no-store");
+  fs.createReadStream(file).pipe(res);
 }
 
 export default defineConfig({
