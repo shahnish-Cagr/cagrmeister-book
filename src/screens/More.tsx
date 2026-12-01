@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import logo from "../assets/logo.png";
 
 const LINKS = [
   { to: "/allocation", title: "Allocation", note: "Assets, sectors and concentration", icon: PieIcon },
@@ -29,10 +30,9 @@ export function More() {
         })}
       </div>
       <section className="advisor-card">
-        <div className="brand-mark">C</div>
+        <img src={logo} alt="CAGRMEISTER" />
         <div>
           <span>Relationship desk</span>
-          <strong>CAGRMEISTER</strong>
           <small>support@cagrmeister.in</small>
         </div>
         <a href="mailto:support@cagrmeister.in">Contact</a>

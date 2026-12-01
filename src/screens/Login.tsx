@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { isPassword } from "../client/api";
-import logo from "../assets/ardeko-logo.jpeg";
+import logo from "../assets/logo.png";
 import { usePortal } from "../state";
 
 export function Login() {
@@ -24,7 +24,7 @@ export function Login() {
     <main className="gate">
       <form className="gate-card" onSubmit={(event) => void submit(event)}>
         <div className="gate-brand">
-          <img src={logo} alt="Ardeko" className="mark" />
+          <img src={logo} alt="CAGRMEISTER" className="mark" />
           <header className="page-head">
             <h1>Open your book</h1>
             <p>Enter the code from your adviser.</p>

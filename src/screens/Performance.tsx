@@ -3,6 +3,20 @@ import { Percent, PeriodChips, Spark, seriesReturn, windowPoints } from "../comp
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
+function Compared({ value }: { value: number | null }) {
+  if (value == null) return <span className="num compared">—</span>;
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "\u00a0";
+  const [whole, frac] = (Math.abs(value) * 100).toFixed(2).split(".");
+  const tone = value > 0 ? "up" : value < 0 ? "down" : "";
+  return (
+    <span className={`num compared ${tone}`}>
+      <span>{sign}</span>
+      <span>{whole}</span>
+      <span>.{frac}%</span>
+    </span>
+  );
+}
+
 function isLabels(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
@@ -113,9 +127,9 @@ export function Performance() {
               return (
                 <div className="return-row" key={line.id}>
                   <b>{line.label}</b>
-                  <span>{lead != null ? <Percent value={lead} /> : "—"}</span>
-                  <span>{value != null ? <Percent value={value} /> : "—"}</span>
-                  <span>{lead != null && value != null ? <Percent value={lead - value} /> : "—"}</span>
+                  <Compared value={lead} />
+                  <Compared value={value} />
+                  <Compared value={lead != null && value != null ? lead - value : null} />
                 </div>
               );
             })}
