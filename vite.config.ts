@@ -129,7 +129,8 @@ export default defineConfig({
     dedupe: ["react", "react-dom", "react-router"],
   },
   server: {
-    port: 5174,
+    port: 5176,
+    strictPort: true,
     host: true,
     allowedHosts: true,
     watch: { ignored: ["**/client_wise_data/**"] },
