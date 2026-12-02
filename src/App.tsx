@@ -12,7 +12,6 @@ import { Allocation } from "./screens/Allocation";
 import { Transactions } from "./screens/Transactions";
 import { Transaction } from "./screens/Transaction";
 import { Family } from "./screens/Family";
-import { Reports } from "./screens/Reports";
 import { Settings } from "./screens/Settings";
 import { More } from "./screens/More";
 
@@ -78,7 +77,6 @@ function Gate() {
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/transactions/:id" element={<Transaction />} />
           <Route path="/family" element={<Family />} />
-          <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/more" element={<More />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,7 +4,6 @@ import logo from "../assets/logo.png";
 const LINKS = [
   { to: "/allocation", title: "Allocation", note: "Assets, sectors and concentration", icon: PieIcon },
   { to: "/family", title: "Family portfolio", note: "Members and consolidated wealth", icon: PeopleIcon },
-  { to: "/reports", title: "Reports", note: "Portfolio reports", icon: FileIcon },
   { to: "/settings", title: "Settings", note: "Preferences, security and support", icon: GearIcon },
 ];
 
@@ -54,14 +53,6 @@ function PeopleIcon() {
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="9" cy="8" r="3" />
       <path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2" />
-    </svg>
-  );
-}
-function FileIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M6 2h9l4 4v16H6z" />
-      <path d="M14 2v5h5M9 13h6M9 17h6" />
     </svg>
   );
 }

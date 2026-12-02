@@ -54,10 +54,6 @@ export function Overview() {
           <p className="eyebrow">{greeting()}</p>
           <h1>Your wealth, at a glance</h1>
         </div>
-        <button type="button" className="icon-button notification" aria-label="Notifications">
-          <BellIcon />
-          <i />
-        </button>
       </div>
 
       <section className="wealth-card">
@@ -168,15 +164,6 @@ function periodIds() {
     { id: "5y", label: "5Y" },
     { id: "all", label: "All" },
   ];
-}
-
-function BellIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-      <path d="M10 21h4" />
-    </svg>
-  );
 }
 
 function Eye({ off }: { off: boolean }) {

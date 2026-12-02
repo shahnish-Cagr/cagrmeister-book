@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { PERIODS, asOfLabel, bookById, periodMeta, type PeriodId } from "../data/book";
 import { Percent, PeriodChips, Spark, seriesReturn, windowPoints } from "../components";
 import { usePersistedState } from "../persist";
@@ -21,7 +22,10 @@ function isLabels(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-const BENCH_INK = ["#2c6cb0", "#6b4c9a", "#c6a969", "#b95f57"];
+const BENCHMARKS = [
+  { label: "Nifty 50", color: "#2c6cb0", test: (name: string) => /\bnifty\s*50\b/i.test(name) && !/\b500\b/.test(name) },
+  { label: "Nifty 500", color: "#6b4c9a", test: (name: string) => /\bnifty\s*500\b/i.test(name) },
+];
 
 export function Performance() {
   const portal = usePortal();
@@ -38,22 +42,37 @@ export function Performance() {
         points: windowPoints(source[0].points, months, end),
       }
     : null;
-  const indices = source.slice(1).map((line, index) => ({
-    id: line.label,
-    label: line.label,
-    color: BENCH_INK[index % BENCH_INK.length],
-    dashed: true,
-    points: windowPoints(line.points, months, end),
-  }));
+  const indices = BENCHMARKS.flatMap((benchmark) => {
+    const line = source.slice(1).find((item) => benchmark.test(item.label));
+    if (!line) return [];
+    return [{
+      id: benchmark.label,
+      label: benchmark.label,
+      color: benchmark.color,
+      dashed: true,
+      points: windowPoints(line.points, months, end),
+    }];
+  });
+  const available = indices.map((line) => line.label).join("|");
   const chosen = picked.filter((label) => indices.some((line) => line.label === label));
-  const shown = [portfolio, ...indices.filter((line) => chosen.includes(line.label))].filter((line): line is NonNullable<typeof portfolio> => line != null && line.points.length > 1);
+  const selected = chosen.length ? chosen : indices.some((line) => line.label === "Nifty 50") ? ["Nifty 50"] : [];
+  useEffect(() => {
+    const next = chosen.length ? chosen : selected;
+    if (next.join("|") !== picked.join("|")) setPicked(next);
+  }, [available]);
+  const shown = [portfolio, ...indices.filter((line) => selected.includes(line.label))].filter((line): line is NonNullable<typeof portfolio> => line != null && line.points.length > 1);
   const lead = portfolio ? seriesReturn(portfolio.points) : null;
-  const compared = indices.find((line) => chosen.includes(line.label));
+  const compared = indices.find((line) => selected.includes(line.label));
   const bench = compared ? seriesReturn(compared.points) : null;
   const periodLabel = portal.period === "all" ? "Since inception" : periodMeta(portal.period).label;
 
   function toggle(label: string) {
-    setPicked((current) => current.includes(label) ? current.filter((item) => item !== label) : [...current, label]);
+    setPicked((current) => {
+      const active = current.filter((item) => indices.some((line) => line.label === item));
+      const base = active.length ? active : selected;
+      const next = base.includes(label) ? base.filter((item) => item !== label) : [...base, label];
+      return next.length ? next : base;
+    });
   }
 
   return (
@@ -85,7 +104,7 @@ export function Performance() {
           {indices.length ? (
             <div className="compare-picks" role="group" aria-label="Indexes to compare">
               {indices.map((line) => (
-                <button key={line.id} type="button" className={chosen.includes(line.label) ? "on" : ""} aria-pressed={chosen.includes(line.label)} onClick={() => toggle(line.label)}>
+                <button key={line.id} type="button" className={selected.includes(line.label) ? "on" : ""} aria-pressed={selected.includes(line.label)} onClick={() => toggle(line.label)}>
                   <i style={{ background: line.color }} />
                   {line.label}
                 </button>
@@ -96,7 +115,7 @@ export function Performance() {
             {portfolio ? (
               <span><i className="legend-dot" style={{ background: portfolio.color }} />{portfolio.label} {lead != null ? <b><Percent value={lead} tone={false} /></b> : null}</span>
             ) : null}
-            {indices.filter((line) => chosen.includes(line.label)).map((line) => {
+            {indices.filter((line) => selected.includes(line.label)).map((line) => {
               const value = seriesReturn(line.points);
               return (
                 <span key={line.id}><i className="legend-dot" style={{ background: line.color }} />{line.label} {value != null ? <b><Percent value={value} tone={false} /></b> : null}</span>
