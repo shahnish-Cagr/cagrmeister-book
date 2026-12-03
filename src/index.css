@@ -284,18 +284,22 @@ main {
 .allocation-preview, .allocation-main { display: flex; align-items: center; gap: 25px; }
 @media (max-width: 699px) {
   .allocation-preview { gap: 10px; }
-  .allocation-preview .donut { width: 100px; height: 100px; padding: 12px; }
+  .allocation-preview .donut { width: 136px; height: 136px; padding: 16px; }
+  .allocation-preview .donut b { font-size: 16px; }
+  .allocation-preview .donut > div > span { font-size: 11px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 440px) {
   .allocation-preview { flex-direction: column; align-items: stretch; gap: 16px; }
-  .allocation-preview .donut { align-self: center; }
+  .allocation-preview .donut { align-self: center; width: 148px; height: 148px; padding: 18px; }
+  .allocation-preview .donut b { font-size: 18px; }
+  .allocation-preview .donut > div > span { font-size: 12px; }
 }
 .allocation-main { display: grid; place-items: center; padding: 28px 0 8px; }
-.donut { width: 112px; height: 112px; padding: 14px; border-radius: 50%; flex: none; }
+.donut { width: 168px; height: 168px; padding: 20px; border-radius: 50%; flex: none; }
 .allocation-main .donut { cursor: pointer; }
 .large-donut { width: 190px; height: 190px; padding: 22px; }
-.donut > div { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; height: 100%; border-radius: 50%; background: #fff; }
-.donut b { font-family: var(--mono); font-size: 16px; font-weight: 600; }
+.donut > div { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; width: 100%; height: 100%; padding: 0 6px; border-radius: 50%; background: #fff; overflow: hidden; text-align: center; }
+.donut b { font-family: var(--mono); font-size: 20px; font-weight: 600; line-height: 1; white-space: nowrap; }
 .large-donut b { font-size: 20px; }
 .large-donut .num { font-size: 20px; font-weight: 600; }
 .allocation-main.with-legend { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 4px 0 8px; container-type: inline-size; }
@@ -350,7 +354,7 @@ main {
   .donut-chart.roomy .donut-center b, .donut-chart.roomy .donut-center .num { font-size: 11px; white-space: nowrap; }
   .donut-center span { font-size: 10px; white-space: nowrap; }
 }
-.donut span { color: var(--muted); font-size: 12px; }
+.donut > div > span { max-width: 100%; color: var(--muted); font-size: 12px; line-height: 1.15; text-wrap: balance; }
 .allocation-legend { display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; }
 .allocation-legend > div { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .allocation-legend i { width: 9px; height: 9px; border-radius: 3px; }
@@ -740,6 +744,7 @@ main {
 .sheet-head button { color: #287294; font-size: 11px; }
 .context-option { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 11px; width: 100%; padding: 14px 0; border-top: 1px solid #edf0ef; text-align: left; }
 .context-option.selected { background: #f3f8f6; }
+.context-option > div:nth-child(2) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 1px; min-width: 0; }
 .context-option strong, .context-option b { font-size: 12px; }
 .context-option span { color: var(--muted); font-size: 10px; }
 .context-option > div:nth-child(3) { text-align: right; }
@@ -886,6 +891,10 @@ main.gate { width: 100%; max-width: none; margin: 0; background: #fbfbf9; }
 .gate-brand, .gate-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .gate-card .mark { align-self: center; width: auto; max-width: 100%; height: 26px; }
 .gate-card input { font-family: var(--mono); font-weight: 600; letter-spacing: 0.14em; }
+@media (max-width: 699px) {
+  .gate-card input { font-size: 16px; }
+}
+.view-mobile .gate-card input { font-size: 16px; }
 .gate-card input, .gate-card .primary { min-height: 44px; }
 .code-entry { position: relative; display: block; }
 .code-entry input { width: 100%; padding-right: 48px; }
@@ -947,6 +956,10 @@ main.gate { width: 100%; max-width: none; margin: 0; background: #fbfbf9; }
   .view-mobile .wealth-value .num { font-size: 26px; }
   .view-mobile .highlight-grid, .view-mobile .more-grid { grid-template-columns: 1fr 1fr; }
   .view-mobile .bottom-nav { width: 430px; }
+  .summary-band .metric > span { font-size: 14px; }
+  .holding-value .holding-figure { font-size: 17px; }
+  .holding-row .figure-label { font-size: 14px; }
+  .holding-row .num.aligned { font-size: 15px; }
 }
 
 @media (min-width: 900px) {
@@ -1044,8 +1057,9 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   .view-mobile .wealth-metrics { grid-template-columns: 1fr 1fr; gap: 8px; }
   .summary-band { padding: 16px 6px; }
   .summary-band .metric { padding: 0 6px; }
+  .summary-band .metric > span { font-size: 13px; }
   .summary-band .metric strong,
-  .summary-band .metric .num { font-size: 12px; }
+  .summary-band .metric .num { font-size: 14px; }
   .transaction-summary { padding: 16px 6px; }
   .transaction-summary > div { padding: 0 6px; }
   .transaction-summary b,
@@ -1100,7 +1114,7 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   .holding-row .security-name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .holding-value { grid-column: 3; grid-row: 1; }
   .holding-account { display: block; }
-  .holding-value .holding-figure { font-size: 15px; }
+  .holding-value .holding-figure { font-size: 16px; }
   .holding-row > span.holding-figure {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1114,7 +1128,7 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   }
   .holding-row .return-fact { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; border: 0; }
   .holding-row .return-fact + .return-fact { border-left: 1px solid #edf0ef; }
-  .holding-row .figure-label { font-size: 13px; font-weight: 600; }
+  .holding-row .figure-label { font-size: 10px; font-weight: 600; line-height: 1.2; min-height: 0; white-space: nowrap; }
   .holding-row .num.aligned { font-size: 13px; }
   .holding-row .return-fact:last-child .num.aligned:not(.up):not(.down) { color: #8aa0a8; }
   .holding-row > svg { grid-column: 4; grid-row: 1; margin: 0; }
@@ -1129,8 +1143,9 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
 .view-mobile .summary-band .metric:nth-child(2n), .view-ipad .summary-band .metric:nth-child(2n) { border-right: 0; }
 .view-mobile .summary-band .metric:nth-child(n + 3), .view-ipad .summary-band .metric:nth-child(n + 3) { padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
 .view-mobile .summary-band .metric { padding: 0 6px; }
+.view-mobile .summary-band .metric > span { font-size: 13px; }
 .view-mobile .summary-band .metric strong,
-.view-mobile .summary-band .metric .num { font-size: 12px; }
+.view-mobile .summary-band .metric .num { font-size: 14px; }
 .view-mobile .transaction-summary { padding: 16px 6px; }
 .view-mobile .transaction-summary > div { padding: 0 6px; }
 .view-mobile .transaction-summary b,
@@ -1185,7 +1200,7 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
 .view-mobile .holding-row .security-name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .view-mobile .holding-value { grid-column: 3; grid-row: 1; }
 .view-mobile .holding-account { display: block; }
-.view-mobile .holding-value .holding-figure { font-size: 15px; }
+.view-mobile .holding-value .holding-figure { font-size: 16px; }
 .view-mobile .holding-row > span.holding-figure {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1199,20 +1214,30 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
 }
 .view-mobile .holding-row .return-fact { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; border: 0; }
 .view-mobile .holding-row .return-fact + .return-fact { border-left: 1px solid #edf0ef; }
-.view-mobile .holding-row .figure-label { font-size: 13px; font-weight: 600; }
+.view-mobile .holding-row .figure-label { font-size: 10px; font-weight: 600; line-height: 1.2; min-height: 0; white-space: nowrap; }
 .view-mobile .holding-row .num.aligned { font-size: 13px; }
 .view-mobile .holding-row .return-fact:last-child .num.aligned:not(.up):not(.down) { color: #8aa0a8; }
 .view-mobile .holding-row > svg { grid-column: 4; grid-row: 1; margin: 0; }
 .view-mobile .holding-row:last-child { border: 1px solid var(--line); }
+.view-ipad .summary-band .metric > span { font-size: 14px; }
+.view-ipad .holding-value .holding-figure { font-size: 17px; }
+.view-ipad .holding-row .figure-label { font-size: 14px; font-weight: 600; }
+.view-ipad .holding-row .num.aligned { font-size: 15px; }
 .view-mobile .impact-grid > div > span { min-height: 2.5em; }
 
 @media (max-width: 380px) {
   .view-mobile .holding-row .return-fact,
   .holding-row .return-fact { padding: 0 2px; }
   .view-mobile .holding-row .figure-label,
-  .holding-row .figure-label { font-size: 12px; }
+  .holding-row .figure-label { font-size: 8px; }
   .view-mobile .holding-row .num.aligned,
-  .holding-row .num.aligned { font-size: 10px; }
+  .holding-row .num.aligned { font-size: 11px; }
+  .summary-band .metric > span,
+  .view-mobile .summary-band .metric > span { min-height: 2.6em; line-height: 1.2; }
+  .summary-band .metric strong,
+  .summary-band .metric .num,
+  .view-mobile .summary-band .metric strong,
+  .view-mobile .summary-band .metric .num { font-size: 13px; }
   .transaction-summary,
   .view-mobile .transaction-summary { padding: 14px 4px; }
   .transaction-summary > div,
@@ -1220,14 +1245,6 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   .transaction-summary b,
   .transaction-summary b .num,
   .view-mobile .transaction-summary b,
-  .view-mobile .transaction-summary b .num,
-  .summary-band .metric strong,
-  .summary-band .metric .num,
-  .view-mobile .summary-band .metric strong,
-  .view-mobile .summary-band .metric .num { font-size: 9px; }
-  .summary-band,
-  .view-mobile .summary-band { padding: 14px 2px; }
-  .summary-band .metric,
-  .view-mobile .summary-band .metric { padding: 0 3px; }
+  .view-mobile .transaction-summary b .num { font-size: 12px; }
 }
 

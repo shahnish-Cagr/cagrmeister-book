@@ -194,7 +194,7 @@ function ContextList({
                 <div className="member-avatar">{member.name.slice(0, 1)}</div>
                 <div>
                   <strong>{member.name}</strong>
-                  <span>{book.name}</span>
+                  <span>Family</span>
                 </div>
                 <div><b><Money value={sum.value} /></b></div>
               </button>

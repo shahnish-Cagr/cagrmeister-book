@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, t
 import { Link } from "react-router";
 import { CartesianGrid, Cell, Legend, Line, LineChart as ReLine, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { inr, longDate, pct, rupee, signedPct, signedRupee, units } from "./format";
-import { memberName, sideLabel, type Position, type Transaction } from "./data/book";
+import { bookById, memberName, sideLabel, type Position, type Transaction } from "./data/book";
 import { usePortal } from "./state";
 
 export function Money({ value, signed = false, tone = false }: { value: number; signed?: boolean; tone?: boolean }) {
@@ -697,20 +697,22 @@ function initials(name: string) {
 
 function HoldLink({ row, cash }: { row: Position; cash: boolean }) {
   const { bookId } = usePortal();
+  const family = bookById(bookId).kind === "family";
+  const owner = family ? memberName(bookId, row.member) : "";
   return (
     <Link className="holding-row" to={`/holdings/${row.id}`}>
       <div className="security-avatar" aria-hidden="true">{initials(row.name)}</div>
       <div className="security-name">
         <strong>{row.name}</strong>
-        <span>{cash ? memberName(bookId, row.member) : `${row.symbol} · ${row.sector}`}</span>
+        {cash ? (owner ? <span>{owner}</span> : null) : <span>{`${row.symbol} · ${row.sector}`}</span>}
       </div>
       <div className="holding-value">
         <strong className="holding-figure"><Money value={row.value} /></strong>
-        <span className="holding-account">{memberName(bookId, row.member)}</span>
+        {owner ? <span className="holding-account">{owner}</span> : null}
       </div>
       <span className="holding-figure returns">
         <span className="return-fact">
-          <span className="figure-label">Unrealised</span>
+          <span className="figure-label">Unrealised gain/loss</span>
           <AlignedPct value={row.unrealisedPct != null ? row.unrealisedPct : row.gainPct ? row.gainPct : null} />
         </span>
         <span className="return-fact">
@@ -718,7 +720,7 @@ function HoldLink({ row, cash }: { row: Position; cash: boolean }) {
           <AlignedPct value={row.xirr} />
         </span>
         <span className="return-fact">
-          <span className="figure-label">Realised</span>
+          <span className="figure-label">Realised gain/loss</span>
           <AlignedMoney value={row.realised} />
         </span>
       </span>

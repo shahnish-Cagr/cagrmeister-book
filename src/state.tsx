@@ -33,7 +33,35 @@ type Portal = {
 
 const Ctx = createContext<Portal | null>(null);
 const CODE_KEY = "cagr-client-code";
+const SESSION_KEY = "cagr-session-at";
+const IDLE_FLAG = "cagr-session-idle";
+const SESSION_LIMIT = 30 * 60 * 1000;
+const SESSION_WRITE_GAP = 15 * 1000;
+const IDLE_MESSAGE = "You were signed out because the book was left idle.";
 const PERIODS = new Set<PeriodId>(["1m", "3m", "6m", "1y", "3y", "5y", "all"]);
+
+function sessionStamp() {
+  const at = Number(localStorage.getItem(SESSION_KEY));
+  return Number.isFinite(at) ? at : null;
+}
+
+function sessionIsIdle(now = Date.now()) {
+  const at = sessionStamp();
+  return at != null && now - at >= SESSION_LIMIT;
+}
+
+function touchSession(now = Date.now()) {
+  localStorage.setItem(SESSION_KEY, String(now));
+}
+
+function clearSession() {
+  localStorage.removeItem(CODE_KEY);
+  localStorage.removeItem(SESSION_KEY);
+}
+
+function idleMarked() {
+  return sessionStorage.getItem(IDLE_FLAG) === "1";
+}
 
 type ViewState = { context: string; hidden: boolean; period: PeriodId };
 
@@ -81,9 +109,30 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const [lastSync, setLastSync] = useState("");
   const [contextOpen, setContextOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
-  const [booting, setBooting] = useState(() => Boolean(localStorage.getItem(CODE_KEY)));
-  const [gateError, setGateError] = useState<string | null>(null);
+  const [booting, setBooting] = useState(() => Boolean(localStorage.getItem(CODE_KEY)) && !sessionIsIdle());
+  const [gateError, setGateError] = useState<string | null>(() => (
+    (Boolean(localStorage.getItem(CODE_KEY)) && sessionIsIdle()) || idleMarked() ? IDLE_MESSAGE : null
+  ));
   const viewReady = useRef(false);
+  const codeRef = useRef<string | null>(null);
+  const endSessionRef = useRef<(message: string | null) => void>(() => {});
+  codeRef.current = code;
+  endSessionRef.current = (message) => {
+    const current = codeRef.current;
+    viewReady.current = false;
+    if (current) clearState(current);
+    clearSession();
+    if (message) sessionStorage.setItem(IDLE_FLAG, "1");
+    else sessionStorage.removeItem(IDLE_FLAG);
+    setCode(null);
+    setContext("family");
+    setHidden(false);
+    setPeriod("1y");
+    setContextOpen(false);
+    setPhase("idle");
+    setGateError(message);
+    dismissAll();
+  };
   const offline = forcedOffline || browserOffline;
   const status: SyncStatus = phase === "syncing"
     ? "syncing"
@@ -110,6 +159,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     setCode(nextCode);
     setLastSync(updatedAt ? versionLabel(updatedAt) : lastSync);
     localStorage.setItem(CODE_KEY, nextCode);
+    touchSession();
+    sessionStorage.removeItem(IDLE_FLAG);
     setGateError(null);
     return null;
   }
@@ -168,12 +219,22 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       setBooting(false);
       return;
     }
+    if (sessionIsIdle()) {
+      clearState(stored);
+      clearSession();
+      sessionStorage.setItem(IDLE_FLAG, "1");
+      setCode(null);
+      setGateError(IDLE_MESSAGE);
+      setBooting(false);
+      return;
+    }
+    touchSession();
     let cancel = false;
     setPhase("syncing");
     void openCode(stored, navigator.onLine, true).then((error) => {
       if (cancel) return;
       if (error) {
-        localStorage.removeItem(CODE_KEY);
+        clearSession();
         setCode(null);
         setGateError(error);
         setPhase("idle");
@@ -188,6 +249,42 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     // Restore the saved code once, when the portal opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!code) return;
+    let lastWrite = sessionStamp() ?? Date.now();
+    const mark = () => {
+      const now = Date.now();
+      if (now - lastWrite < SESSION_WRITE_GAP) return;
+      lastWrite = now;
+      touchSession(now);
+    };
+    const look = () => {
+      if (sessionIsIdle()) endSessionRef.current(IDLE_MESSAGE);
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (sessionIsIdle()) endSessionRef.current(IDLE_MESSAGE);
+      else mark();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CODE_KEY && !event.newValue) endSessionRef.current(null);
+    };
+    const timer = window.setInterval(look, 60_000);
+    window.addEventListener("pointerdown", mark, true);
+    window.addEventListener("keydown", mark, true);
+    window.addEventListener("scroll", mark, true);
+    window.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", mark, true);
+      window.removeEventListener("keydown", mark, true);
+      window.removeEventListener("scroll", mark, true);
+      window.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [code]);
 
   useEffect(() => {
     if (!code || !viewReady.current) return;
@@ -233,19 +330,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       window.setTimeout(() => setPhase("idle"), 1800);
       return null;
     },
-    signOut: () => {
-      viewReady.current = false;
-      if (code) clearState(code);
-      localStorage.removeItem(CODE_KEY);
-      setCode(null);
-      setContext("family");
-      setHidden(false);
-      setPeriod("1y");
-      setContextOpen(false);
-      setPhase("idle");
-      setGateError(null);
-      dismissAll();
-    },
+    signOut: () => endSessionRef.current(null),
     syncNow: () => {
       if (!code) return;
       if (offline) {

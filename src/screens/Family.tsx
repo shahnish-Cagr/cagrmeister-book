@@ -33,13 +33,13 @@ export function Family() {
         <span>Total family wealth</span>
         <strong><Money value={family.value} /></strong>
         <p className={family.gain < 0 ? "family-move down" : "family-move up"}>
-          <span className="move-tag">Unrealised</span>
+          <span className="move-tag">Unrealised gain/loss</span>
           <Money value={family.gain} signed />
           {" · "}
           <Percent value={family.gainPct} />
         </p>
         <p className="family-realised">
-          <span>Realised</span>
+          <span>Realised gain/loss</span>
           <Money value={family.realised} signed />
         </p>
         <div>

@@ -34,7 +34,7 @@ export function Transaction() {
         ) : null}
         <div><span>Gross amount</span><b><Money value={txn.amount} /></b></div>
         {txn.balQty != null ? <div><span>Balance quantity</span><b className="num">{units(txn.balQty)}</b></div> : null}
-        {txn.realised ? <div><span>Realised</span><b><Money value={txn.realised} signed /></b></div> : null}
+        {txn.realised ? <div><span>Realised gain/loss</span><b><Money value={txn.realised} signed /></b></div> : null}
         <div><span>Portfolio / member</span><b>{memberName(book.id, txn.member)}</b></div>
       </div>
       {txn.note ? <p className="quiet">{txn.note}</p> : null}

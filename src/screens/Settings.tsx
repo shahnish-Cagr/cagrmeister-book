@@ -164,7 +164,7 @@ export function Settings() {
       {panel === "help" ? (
         <Sheet title="Help" onClose={() => setPanel(null)}>
           <p>The date in the header is the version time of the book saved on this device. When that version matches, the saved book opens. A newer version replaces it.</p>
-          <p>{VALUATION_NOTE} Where a market price is available, value is price times quantity and unrealised gain is that value minus cost. XIRR uses the same cash flows as the benchmark comparison. Realised gain is sale proceeds minus the average cost of the shares sold.</p>
+          <p>{VALUATION_NOTE} Where a market price is available, value is price times quantity and unrealised gain or loss is that value minus cost. XIRR uses the same cash flows as the benchmark comparison. Realised gain or loss is sale proceeds minus the average cost of the shares sold.</p>
           <button type="button" className="primary" onClick={() => setPanel(null)}>Done</button>
         </Sheet>
       ) : null}

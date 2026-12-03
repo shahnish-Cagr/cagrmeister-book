@@ -37,7 +37,7 @@ export function Holding() {
         <span>{row.marketValue != null ? "Current market value" : "Book value"}</span>
         <strong><Money value={row.value} /></strong>
         <p className={gain < 0 ? "holding-move down" : "holding-move up"}>
-          <span className="move-tag">Unrealised gain</span>
+          <span className="move-tag">Unrealised gain/loss</span>
           <Percent value={gainPct} />
           <span className="move-split">|</span>
           <Money value={gain} signed />
@@ -50,7 +50,7 @@ export function Holding() {
         <div><span>Portfolio weight</span><strong className="num">{book.value ? `${(weight * 100).toFixed(2)}%` : "—"}</strong></div>
       </section>
       <section className="stat-row">
-        <div><span>Realised gain</span><strong><Money value={row.realised} signed /></strong></div>
+        <div><span>Realised gain/loss</span><strong><Money value={row.realised} signed /></strong></div>
         <div><span>XIRR</span>{row.xirr != null ? <strong><Percent value={row.xirr} /></strong> : <strong className="num">—</strong>}</div>
       </section>
       <section className="section">

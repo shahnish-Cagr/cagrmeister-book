@@ -120,8 +120,8 @@ export function Holdings() {
       ) : null}
       <section className="summary-band">
         <div className="metric"><span>{sum.priced ? "Current value" : "Book value"}</span><strong><Money value={sum.value} /></strong></div>
-        <div className="metric"><span>Unrealised gain</span><strong><Money value={sum.gain} signed /></strong></div>
-        <div className="metric"><span>Realised gain</span><strong><Money value={sum.realised} signed /></strong></div>
+        <div className="metric"><span>Unrealised gain/loss</span><strong><Money value={sum.gain} signed /></strong></div>
+        <div className="metric"><span>Realised gain/loss</span><strong><Money value={sum.realised} signed /></strong></div>
         <div className="metric"><span>XIRR</span><strong>{xirr != null ? <Percent value={xirr} /> : <span className="num">—</span>}</strong></div>
       </section>
       <div className="search-row">
