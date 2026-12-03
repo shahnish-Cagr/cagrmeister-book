@@ -209,8 +209,7 @@ function statusCopy(status: string, lastSync: string) {
   if (status === "syncing") return "Syncing";
   if (status === "failed") return "Sync failed";
   if (status === "offline") return "Offline";
-  const time = lastSync.split(",").pop()?.trim();
-  return time ? `Updated ${time}` : "Updated";
+  return lastSync ? `Updated ${lastSync}` : "Updated";
 }
 
 function HomeIcon() {

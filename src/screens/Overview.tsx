@@ -65,16 +65,16 @@ export function Overview() {
         </div>
         <div className="wealth-value"><Money value={sum.value} /></div>
         <div className="as-of">
-          {sum.priced && market ? <>As of <span className="num">{asOfLabel(market.asOf)}</span>, close</> : <>At cost · <span className="num">{asOfLabel(book.asOf)}</span></>}
+          {sum.priced && market ? <>As of <span className="num">{asOfLabel(market.asOf)}</span></> : <>At cost · <span className="num">{asOfLabel(book.asOf)}</span></>}
         </div>
         <div className="wealth-metrics">
-          {sum.priced ? <div className="metric"><span>Invested</span><strong><Money value={sum.cost} /></strong></div> : null}
+          {sum.priced ? <div className="metric"><span>Invested amount</span><strong><Money value={sum.cost} /></strong></div> : null}
           <div className="metric">
-            <span>Unrealised gain</span>
+            <span>Unrealised gain/loss</span>
             <strong><Money value={sum.gain} tone /></strong>
           </div>
           <div className="metric">
-            <span>Realised gain</span>
+            <span>Realised gain/loss</span>
             <strong><Money value={sum.realised} signed /></strong>
           </div>
           <div className="metric">

@@ -58,16 +58,14 @@ export function greeting(date = new Date()) {
   return "Good evening";
 }
 
-function versionLabel(iso: string) {
+function versionLabel(iso: string, now = new Date()) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const today = date.getFullYear() === now.getFullYear()
+    && date.getMonth() === now.getMonth()
+    && date.getDate() === now.getDate();
+  if (today) return date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function PortalProvider({ children }: { children: ReactNode }) {
@@ -219,7 +217,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     gateError,
     signIn: async (raw: string) => {
       const nextCode = raw.trim();
-      if (!isPassword(nextCode)) return "Use an initial, a surname, and four digits.";
+      if (!isPassword(nextCode)) return (nextCode.match(/\d/g)?.length ?? 0) < 4 ? "The code is too short." : "That code was not found.";
       setPhase("syncing");
       const error = await openCode(nextCode, !offline, true);
       if (error) {

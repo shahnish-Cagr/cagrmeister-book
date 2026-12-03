@@ -37,9 +37,9 @@ export function Holding() {
         <span>{row.marketValue != null ? "Current market value" : "Book value"}</span>
         <strong><Money value={row.value} /></strong>
         <p className={gain < 0 ? "holding-move down" : "holding-move up"}>
-          <span className="move-tag">Unrealised</span>
+          <span className="move-tag">Unrealised gain</span>
           <Percent value={gainPct} />
-          {" · "}
+          <span className="move-split">|</span>
           <Money value={gain} signed />
         </p>
       </section>

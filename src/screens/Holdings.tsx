@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { bookById, bookCategories, contextSleeveIds, highlights, marketBooks, positionsFor, sleeveLabel, totals } from "../data/book";
 import { Empty, HoldingRow, Money, Pager, Percent, usePaged } from "../components";
 import { usePersistedState } from "../persist";
@@ -7,23 +7,15 @@ import { usePortal } from "../state";
 const SORTS = [
   { id: "name", label: "Name" },
   { id: "value", label: "Value" },
-  { id: "unrealised", label: "Return" },
 ] as const;
 
-const PHONE_SORTS = [
-  { id: "name", label: "Name" },
-  { id: "value", label: "Value" },
-  { id: "unrealised", label: "Unrealised %" },
-  { id: "realised", label: "Realised ₹" },
-] as const;
-
-type SortId = (typeof PHONE_SORTS)[number]["id"];
+type SortId = (typeof SORTS)[number]["id"];
 type SortDir = "asc" | "desc";
 type HoldingsFilters = {
   query: string;
   category: string;
   result: "all" | "up" | "down";
-  sort: SortId;
+  sort: SortId | "unrealised" | "realised";
   dir: SortDir;
   page: number;
 };
@@ -56,7 +48,8 @@ export function Holdings() {
   const all = positionsFor(bookId, context, false);
   const facts = highlights(rows, all);
   const [filters, setFilters] = usePersistedState(code, "holdings", HOLDINGS_DEFAULT, isHoldings);
-  const { query, category, result, sort, dir } = filters;
+  const { query, category, result, dir } = filters;
+  const sort: SortId = filters.sort === "name" ? "name" : "value";
   const setQuery = (next: string) => setFilters((current) => ({ ...current, query: next }));
   const setCategory = (next: string) => setFilters((current) => ({ ...current, category: next }));
   const setResult = (next: HoldingsFilters["result"]) => setFilters((current) => ({ ...current, result: next }));
@@ -88,13 +81,7 @@ export function Holdings() {
     });
     const copy = [...filtered];
     copy.sort((a, b) => {
-      const raw = sort === "name"
-        ? a.name.localeCompare(b.name)
-        : sort === "realised"
-          ? a.realised - b.realised
-          : sort === "value"
-            ? a.value - b.value
-            : (a.unrealisedPct ?? a.gainPct) - (b.unrealisedPct ?? b.gainPct);
+      const raw = sort === "name" ? a.name.localeCompare(b.name) : a.value - b.value;
       return dir === "asc" ? raw : -raw;
     });
     return copy;
@@ -148,20 +135,9 @@ export function Holdings() {
           <button key={id} type="button" className={result === id ? "active" : ""} onClick={() => setResult(id)}>{label}</button>
         ))}
       </div>
-      <div className="list-head"><span><span className="num">{visible.length}</span> holdings</span></div>
-      <div className="sort-pills" role="group" aria-label="Sort holdings">
-        {PHONE_SORTS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={sort === item.id ? "on" : ""}
-            aria-sort={sort === item.id ? (dir === "asc" ? "ascending" : "descending") : "none"}
-            onClick={() => pick(item.id)}
-          >
-            {item.label}
-            <SortChevron dir={sort === item.id ? dir : "desc"} />
-          </button>
-        ))}
+      <div className="list-head">
+        <span><span className="num">{visible.length}</span> holdings</span>
+        <SortMenu sort={sort} dir={dir} onPick={pick} />
       </div>
       <div className="holding-list">
         <div className="holding-columns" role="group" aria-label="Sort holdings">
@@ -184,6 +160,65 @@ export function Holdings() {
       </div>
       <Pager page={paged.page} pages={paged.pages} total={visible.length} start={paged.start} size={pageSize} onPage={turn} />
     </>
+  );
+}
+
+function SortMenu({ sort, dir, onPick }: { sort: SortId; dir: SortDir; onPick: (next: SortId) => void }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  const current = SORTS.find((item) => item.id === sort) ?? SORTS[1];
+
+  useEffect(() => {
+    if (!open) return;
+    function close(event: MouseEvent) {
+      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="sort-menu" ref={anchor}>
+      <button
+        type="button"
+        className="sort-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Sort by ${current.label}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>Sort</span>
+        <strong>{current.label}</strong>
+        <SortChevron dir={dir} />
+      </button>
+      {open ? (
+        <div className="sort-pop" role="menu" aria-label="Sort holdings">
+          {SORTS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={sort === item.id}
+              className={sort === item.id ? "on" : ""}
+              onClick={() => {
+                onPick(item.id);
+                setOpen(false);
+              }}
+            >
+              {item.label}
+              {sort === item.id ? <SortChevron dir={dir} /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

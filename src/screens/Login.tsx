@@ -10,6 +10,8 @@ export function Login() {
   const [error, setError] = useState<string | null>(portal.gateError);
   const [busy, setBusy] = useState(false);
   const opening = portal.booting || busy;
+  const digits = code.replace(/\D/g, "").length;
+  const formatError = code && !isPassword(code) && digits < 4 ? "The code is too short." : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -55,10 +57,10 @@ export function Login() {
               </button>
             </span>
           </label>
-          {error ? <p className="gate-error">{error}</p> : null}
           <button type="submit" className="primary" disabled={opening || !isPassword(code)}>
             {opening ? "Checking version" : "Open book"}
           </button>
+          {error || formatError ? <p className="gate-error" role="status">{error || formatError}</p> : null}
         </div>
       </form>
     </main>
