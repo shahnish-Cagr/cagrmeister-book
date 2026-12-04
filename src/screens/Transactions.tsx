@@ -107,6 +107,11 @@ export function Transactions() {
         <label className="search-box">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search transactions" aria-label="Search transactions" />
+          {query ? (
+            <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          ) : null}
         </label>
         <div className="date-anchor" ref={dateAnchor}>
           <button type="button" className={from ? "filter-button on" : "filter-button"} aria-label="Choose a date range" aria-expanded={open} onClick={() => setOpen((value) => !value)}>

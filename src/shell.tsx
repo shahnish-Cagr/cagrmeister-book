@@ -31,10 +31,13 @@ export function Shell() {
   const location = useLocation();
   const more = location.pathname === "/more" || MORE.some((item) => location.pathname.startsWith(item.to));
   const book = bookById(portal.bookId);
-  const name = contextName(portal.bookId, portal.context);
+  const selectedName = contextName(portal.bookId, portal.context);
+  const name = portal.context === "family" && book.kind !== "single"
+    ? `${book.name}'s family`
+    : selectedName;
   const subtitle = portal.context === "family"
     ? book.kind === "single" ? "Portfolio" : "Consolidated family portfolio"
-    : portal.context.startsWith("g:") ? "Family group" : book.name;
+    : portal.context.startsWith("g:") ? "Family group" : `${selectedName}'s portfolio`;
   const holdingId = location.pathname.match(/^\/holdings\/([^/]+)$/)?.[1];
   const holding = holdingId ? findPosition(portal.bookId, decodeURIComponent(holdingId)) : undefined;
   const backHeader = /^\/transactions\/[^/]+$/.test(location.pathname)
@@ -166,7 +169,7 @@ function ContextList({
             <div className="member-avatar">{item.name.slice(0, 1)}</div>
             <div>
               <strong>{item.kind === "single" ? item.name : `${item.name}'s family`}</strong>
-              {item.kind === "single" ? <span>Full portfolio</span> : null}
+              {item.kind === "single" ? <span>Full portfolio</span> : <span>Whole family</span>}
             </div>
             <div><b><Money value={sum.value} /></b></div>
           </button>
@@ -194,7 +197,7 @@ function ContextList({
                 <div className="member-avatar">{member.name.slice(0, 1)}</div>
                 <div>
                   <strong>{member.name}</strong>
-                  <span>Family</span>
+                  <span>Member</span>
                 </div>
                 <div><b><Money value={sum.value} /></b></div>
               </button>

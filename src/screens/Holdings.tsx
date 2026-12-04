@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { bookById, bookCategories, contextSleeveIds, highlights, marketBooks, positionsFor, sleeveLabel, totals } from "../data/book";
-import { Empty, HoldingRow, Money, Pager, Percent, usePaged } from "../components";
+import { bookById, bookCategories, contextSleeveIds, highlights, marketBooks, positionsFor, sleeveLabel, totals, type Position } from "../data/book";
+import { Empty, HoldingBundle, Money, Pager, Percent, usePaged } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -68,6 +68,11 @@ export function Holdings() {
     ? books.inv?.xirr ?? null
     : books.inv?.sleeves?.[selected]?.xirr ?? books.fo?.sleeves?.[selected]?.xirr ?? null;
 
+  const scopedRows = selected === "all" ? rows : rows.filter((row) => row.sleeve === selected);
+  const hasGainers = scopedRows.some((row) => (row.unrealisedPct ?? row.gainPct) > 0);
+  const hasDecliners = scopedRows.some((row) => (row.unrealisedPct ?? row.gainPct) < 0);
+  const shownResult = (result === "up" && !hasGainers) || (result === "down" && !hasDecliners) ? "all" : result;
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = rows.filter((row) => {
@@ -75,20 +80,22 @@ export function Holdings() {
       if (q && !hay.includes(q)) return false;
       if (selected !== "all" && row.sleeve !== selected) return false;
       const move = row.unrealisedPct ?? row.gainPct;
-      if (result === "up" && move <= 0) return false;
-      if (result === "down" && move >= 0) return false;
+      if (shownResult === "up" && move <= 0) return false;
+      if (shownResult === "down" && move >= 0) return false;
       return true;
     });
-    const copy = [...filtered];
-    copy.sort((a, b) => {
-      const raw = sort === "name" ? a.name.localeCompare(b.name) : a.value - b.value;
+    const groups = groupFamilyHoldings(filtered);
+    groups.sort((a, b) => {
+      const raw = sort === "name"
+        ? a.rows[0].name.localeCompare(b.rows[0].name)
+        : a.rows.reduce((sum, row) => sum + row.value, 0) - b.rows.reduce((sum, row) => sum + row.value, 0);
       return dir === "asc" ? raw : -raw;
     });
-    return copy;
-  }, [rows, query, selected, result, sort, dir]);
+    return groups;
+  }, [rows, query, selected, shownResult, sort, dir]);
 
   const pageSize = 8;
-  const paged = usePaged(visible, pageSize, `${query}|${selected}|${result}|${sort}|${dir}|${bookId}|${context}`, filters.page, (page) => {
+  const paged = usePaged(visible, pageSize, `${query}|${selected}|${shownResult}|${sort}|${dir}|${bookId}|${context}`, filters.page, (page) => {
     setFilters((current) => (current.page === page ? current : { ...current, page }));
   });
   function turn(next: number) {
@@ -128,13 +135,20 @@ export function Holdings() {
         <label className="search-box">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search holdings" aria-label="Search holdings" />
+          {query ? (
+            <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          ) : null}
         </label>
       </div>
-      <div className="chip-row" role="group" aria-label="Result">
-        {([["all", "All"], ["up", "Gainers"], ["down", "Decliners"]] as const).map(([id, label]) => (
-          <button key={id} type="button" className={result === id ? "active" : ""} onClick={() => setResult(id)}>{label}</button>
-        ))}
-      </div>
+      {hasGainers || hasDecliners ? (
+        <div className="chip-row" role="group" aria-label="Result">
+          <button type="button" className={shownResult === "all" ? "active" : ""} onClick={() => setResult("all")}>All</button>
+          {hasGainers ? <button type="button" className={shownResult === "up" ? "active" : ""} onClick={() => setResult("up")}>Gainers</button> : null}
+          {hasDecliners ? <button type="button" className={shownResult === "down" ? "active" : ""} onClick={() => setResult("down")}>Decliners</button> : null}
+        </div>
+      ) : null}
       <div className="list-head">
         <span><span className="num">{visible.length}</span> holdings</span>
         <SortMenu sort={sort} dir={dir} onPick={pick} />
@@ -156,11 +170,38 @@ export function Holdings() {
           ))}
           <span />
         </div>
-        {visible.length === 0 ? <Empty>Nothing matches this search.</Empty> : paged.slice.map((row) => <HoldingRow key={row.id} row={row} />)}
+        {visible.length === 0 ? <Empty>Nothing matches this search.</Empty> : paged.slice.map((group) => <HoldingBundle key={group.id} rows={group.rows} />)}
       </div>
       <Pager page={paged.page} pages={paged.pages} total={visible.length} start={paged.start} size={pageSize} onPage={turn} />
     </>
   );
+}
+
+type HoldingGroup = { id: string; rows: Position[] };
+
+function groupFamilyHoldings(rows: Position[]): HoldingGroup[] {
+  const order: string[] = [];
+  const buckets = new Map<string, Position[]>();
+  for (const row of rows) {
+    const security = (row.symbol || row.isin || row.name).trim().toLowerCase();
+    const bucket = buckets.get(security);
+    if (bucket) bucket.push(row);
+    else {
+      buckets.set(security, [row]);
+      order.push(security);
+    }
+  }
+  const groups: HoldingGroup[] = [];
+  for (const key of order) {
+    const items = buckets.get(key) ?? [];
+    const members = new Set(items.map((row) => row.member));
+    if (members.size < 2) {
+      for (const row of items) groups.push({ id: row.id, rows: [row] });
+    } else {
+      groups.push({ id: key, rows: items });
+    }
+  }
+  return groups;
 }
 
 function SortMenu({ sort, dir, onPick }: { sort: SortId; dir: SortDir; onPick: (next: SortId) => void }) {

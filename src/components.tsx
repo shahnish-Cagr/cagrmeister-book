@@ -695,35 +695,68 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "•";
 }
 
-function HoldLink({ row, cash }: { row: Position; cash: boolean }) {
-  const { bookId } = usePortal();
+function HoldFace({
+  row,
+  cash,
+  value,
+  realised,
+  move,
+  xirr,
+  members,
+}: {
+  row: Position;
+  cash: boolean;
+  value?: number;
+  realised?: number;
+  move?: number | null;
+  xirr?: number | null;
+  members?: number;
+}) {
+  const { bookId, context } = usePortal();
   const family = bookById(bookId).kind === "family";
-  const owner = family ? memberName(bookId, row.member) : "";
+  const memberView = context !== "family" && !context.startsWith("g:");
+  const owner = family && !members && !memberView ? memberName(bookId, row.member) : "";
+  const shownMove = move !== undefined ? move : (row.unrealisedPct != null ? row.unrealisedPct : row.gainPct ? row.gainPct : null);
+  const shownXirr = xirr !== undefined ? xirr : row.xirr;
   return (
-    <Link className="holding-row" to={`/holdings/${row.id}`}>
+    <>
       <div className="security-avatar" aria-hidden="true">{initials(row.name)}</div>
       <div className="security-name">
         <strong>{row.name}</strong>
-        {cash ? (owner ? <span>{owner}</span> : null) : <span>{`${row.symbol} · ${row.sector}`}</span>}
+        {cash ? (owner ? <span>{owner}</span> : null) : (
+          <span className="security-meta">
+            <span className="security-kind">{`${row.symbol} · ${row.sector}`}</span>
+            {members ? <span className="meta-pipe" aria-hidden="true">|</span> : null}
+            {members ? <span className="member-count"><span className="num">{members}</span> members</span> : null}
+          </span>
+        )}
       </div>
       <div className="holding-value">
-        <strong className="holding-figure"><Money value={row.value} /></strong>
+        <strong className="holding-figure"><Money value={value ?? row.value} /></strong>
         {owner ? <span className="holding-account">{owner}</span> : null}
       </div>
       <span className="holding-figure returns">
         <span className="return-fact">
           <span className="figure-label">Unrealised gain/loss</span>
-          <AlignedPct value={row.unrealisedPct != null ? row.unrealisedPct : row.gainPct ? row.gainPct : null} />
+          <AlignedPct value={shownMove} />
         </span>
         <span className="return-fact">
           <span className="figure-label">XIRR</span>
-          <AlignedPct value={row.xirr} />
+          <AlignedPct value={shownXirr} />
         </span>
         <span className="return-fact">
           <span className="figure-label">Realised gain/loss</span>
-          <AlignedMoney value={row.realised} />
+          <AlignedMoney value={realised ?? row.realised} />
         </span>
       </span>
+    </>
+  );
+}
+
+function HoldLink({ row, cash }: { row: Position; cash: boolean }) {
+  return (
+    <Link className="holding-row" to={`/holdings/${row.id}`}>
+      <HoldFace row={row} cash={cash} />
       <Caret />
     </Link>
   );
@@ -733,10 +766,49 @@ export function HoldingRow({ row }: { row: Position }) {
   return <HoldLink row={row} cash={row.asset === "cash"} />;
 }
 
-export function TxnRow({ txn }: { txn: Transaction }) {
+export function HoldingBundle({ rows }: { rows: Position[] }) {
+  const { bookId } = usePortal();
+  const [open, setOpen] = useState(false);
+  const members = new Set(rows.map((row) => row.member));
+  if (rows.length < 2 || members.size < 2) {
+    return rows.map((row) => <HoldingRow key={row.id} row={row} />);
+  }
+  const head = rows[0];
+  const value = round2(rows.reduce((sum, row) => sum + row.value, 0));
+  const realised = round2(rows.reduce((sum, row) => sum + row.realised, 0));
+  const cost = rows.reduce((sum, row) => sum + row.cost, 0);
+  const gain = rows.reduce((sum, row) => sum + (row.unrealised ?? row.gain), 0);
+  const ordered = [...rows].sort((a, b) => memberName(bookId, a.member).localeCompare(memberName(bookId, b.member)) || b.value - a.value);
+  return (
+    <div className={open ? "holding-bundle open" : "holding-bundle"}>
+      <button type="button" className="holding-row" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        <HoldFace row={head} cash={head.asset === "cash"} value={value} realised={realised} move={cost ? gain / cost : null} xirr={null} members={members.size} />
+        <Caret />
+      </button>
+      <div className="holding-split-wrap" aria-hidden={open ? undefined : true}>
+        <div className="holding-split">
+          <div className="holding-split-inner">
+            {ordered.map((row) => (
+              <Link key={row.id} className="holding-split-row" to={`/holdings/${row.id}`} tabIndex={open ? undefined : -1}>
+                <span>
+                  <strong>{memberName(bookId, row.member)}</strong>
+                  {row.asset === "cash" ? null : <span><span className="num">{units(row.qty)}</span> qty</span>}
+                </span>
+                <b><Money value={row.value} /></b>
+                <Caret />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TxnRow({ txn, split = false }: { txn: Transaction; split?: boolean }) {
   return (
     <Link className="transaction-row" to={`/transactions/${txn.id}`}>
-      <TxnSummary txn={txn} qty={txn.qty} amount={txn.amount} price={txn.price} />
+      <TxnSummary txn={txn} qty={txn.qty} amount={txn.amount} price={txn.price} split={split} />
       <Caret />
     </Link>
   );
@@ -786,12 +858,14 @@ function TxnSummary({
   amount,
   price,
   members,
+  split = false,
 }: {
   txn: Transaction;
   qty: number;
   amount: number;
   price: number | null;
   members?: number;
+  split?: boolean;
 }) {
   return (
     <>
@@ -804,7 +878,9 @@ function TxnSummary({
             {" · "}
             <span className="num">{units(qty)}</span>
             {" qty"}
-            {price != null ? <> @ <Money value={price} /></> : null}
+            {price != null ? split
+              ? <> <span className="txn-pipe" aria-hidden="true">|</span> <Money value={price} /></>
+              : <> @ <Money value={price} /></> : null}
           </> : null}
           {txn.side === "dividend" ? <> · <span className="num">{units(qty)}</span> shares</> : null}
           {txn.side === "inflow" ? " · Capital added" : null}

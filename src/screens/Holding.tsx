@@ -71,7 +71,7 @@ export function Holding() {
           </div>
         </div>
       </section>
-      <section className="section">
+      <section className="section holding-history">
         <div className="section-head">
           <div>
             <p className="eyebrow">History</p>
@@ -79,7 +79,7 @@ export function Holding() {
           </div>
           {txns.length ? <Link className="text-button" to="/transactions">View all</Link> : null}
         </div>
-        {txns[0] ? <TxnRow txn={txns[0]} /> : <Empty>No transactions for this holding.</Empty>}
+        {txns[0] ? <TxnRow txn={txns[0]} split /> : <Empty>No transactions for this holding.</Empty>}
       </section>
     </>
   );
