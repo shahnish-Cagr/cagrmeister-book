@@ -12,6 +12,14 @@ export type LoadResult =
   | { kind: "unreachable"; output: unknown | null; version: ClientVersion | null };
 
 const CODE = /^[A-Za-z][A-Za-z]*_[0-9]{4}$/;
+const API_TIMEOUT_MS = 8000;
+
+function abortAfter(ms: number) {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
 
 export function isPassword(code: string) {
   return CODE.test(code);
@@ -26,6 +34,7 @@ async function post(path: string, code: string): Promise<Response> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code }),
+    signal: abortAfter(API_TIMEOUT_MS),
   });
 }
 
@@ -34,6 +43,7 @@ export async function downloadPortfolioReport(code: string, year: number, endYea
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code, year, endYear }),
+    signal: abortAfter(API_TIMEOUT_MS),
   });
   if (response.status === 404) return "missing" as const;
   if (!response.ok) return "failed" as const;

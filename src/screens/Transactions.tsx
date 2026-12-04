@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bookById, transactionsFor, type Side, type Transaction } from "../data/book";
-import { Empty, Money, Pager, TxnRow, usePaged } from "../components";
+import { Empty, Money, Pager, TxnBundle, usePaged } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -80,12 +80,13 @@ export function Transactions() {
     });
   }, [source, query, side, from, to]);
 
+  const grouped = useMemo(() => groupFamilyTransactions(visible), [visible]);
   const buys = visible.filter((txn) => txn.side === "buy");
   const sells = visible.filter((txn) => txn.side === "sell");
   const buyTotal = buys.reduce((sum, txn) => sum + txn.amount, 0);
   const sellTotal = sells.reduce((sum, txn) => sum + txn.amount, 0);
   const pageSize = 8;
-  const paged = usePaged(visible, pageSize, `${query}|${side}|${from}|${to}|${bookId}|${context}`, filters.page, (page) => {
+  const paged = usePaged(grouped, pageSize, `${query}|${side}|${from}|${to}|${bookId}|${context}`, filters.page, (page) => {
     setFilters((current) => (current.page === page ? current : { ...current, page }));
   });
   const active = SIDES.find((item) => item.id === side);
@@ -100,7 +101,7 @@ export function Transactions() {
       <section className="transaction-summary">
         <div><span>Total buys</span><b><Money value={buyTotal} /></b></div>
         <div><span>Total sells</span><b><Money value={sellTotal} /></b></div>
-        <div><span>Transactions</span><b className="num">{visible.length}</b></div>
+        <div><span>Transactions</span><b className="num">{grouped.length}</b></div>
       </section>
       <div className="search-row">
         <label className="search-box">
@@ -128,13 +129,13 @@ export function Transactions() {
           <button key={item.id} type="button" className={side === item.id ? "active" : ""} onClick={() => setSide(item.id)}>{item.label}</button>
         ))}
       </div>
-      {visible.length === 0 ? <Empty>No transactions match.</Empty> : (
+      {grouped.length === 0 ? <Empty>No transactions match.</Empty> : (
         <section>
           {side !== "all" && active ? <h2 className="side-label">{active.label}</h2> : null}
           {monthGroups(paged.slice).map((group) => (
             <div key={group.key}>
               <p className="date-label">{group.label}</p>
-              {group.txns.map((txn) => <TxnRow key={txn.id} txn={txn} />)}
+              {group.rows.map((row) => <TxnBundle key={row.id} txns={row.txns} />)}
             </div>
           ))}
         </section>
@@ -142,7 +143,7 @@ export function Transactions() {
       <Pager
         page={paged.page}
         pages={paged.pages}
-        total={visible.length}
+        total={grouped.length}
         start={paged.start}
         size={pageSize}
         onPage={(next) => {
@@ -156,13 +157,41 @@ export function Transactions() {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function monthGroups(txns: Transaction[]) {
-  const groups: { key: string; label: string; txns: Transaction[] }[] = [];
+type TxnGroup = { id: string; txns: Transaction[] };
+
+function groupFamilyTransactions(txns: Transaction[]): TxnGroup[] {
+  const order: string[] = [];
+  const buckets = new Map<string, Transaction[]>();
   for (const txn of txns) {
-    const key = txn.date.slice(0, 7);
+    const security = (txn.symbol || txn.name).trim().toLowerCase();
+    const key = `${txn.date}|${txn.side}|${security}`;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(txn);
+    else {
+      buckets.set(key, [txn]);
+      order.push(key);
+    }
+  }
+  const groups: TxnGroup[] = [];
+  for (const key of order) {
+    const rows = buckets.get(key) ?? [];
+    const members = new Set(rows.map((row) => row.member));
+    if (members.size < 2) {
+      for (const row of rows) groups.push({ id: row.id, txns: [row] });
+    } else {
+      groups.push({ id: key, txns: rows });
+    }
+  }
+  return groups;
+}
+
+function monthGroups(rows: TxnGroup[]) {
+  const groups: { key: string; label: string; rows: TxnGroup[] }[] = [];
+  for (const row of rows) {
+    const key = row.txns[0].date.slice(0, 7);
     const last = groups[groups.length - 1];
-    if (!last || last.key !== key) groups.push({ key, label: monthLabel(txn.date), txns: [txn] });
-    else last.txns.push(txn);
+    if (!last || last.key !== key) groups.push({ key, label: monthLabel(row.txns[0].date), rows: [row] });
+    else last.rows.push(row);
   }
   return groups;
 }

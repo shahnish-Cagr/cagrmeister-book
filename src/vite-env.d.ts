@@ -1,5 +1,12 @@
 /// <reference types="vite/client" />
 
+declare module "virtual:pwa-register" {
+  export function registerSW(options?: {
+    immediate?: boolean;
+    onNeedReload?: () => void;
+  }): (reloadPage?: boolean) => Promise<void>;
+}
+
 declare module "toast-anchor" {
   type ToastPosition =
     | "top-left"

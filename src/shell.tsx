@@ -165,8 +165,8 @@ function ContextList({
           <button key={item.id} type="button" className={on ? "context-option selected" : "context-option"} onClick={() => onBook(item.id)}>
             <div className="member-avatar">{item.name.slice(0, 1)}</div>
             <div>
-              <strong>{item.name}</strong>
-              <span>{item.kind === "single" ? "Full portfolio" : "Whole family"}</span>
+              <strong>{item.kind === "single" ? item.name : `${item.name}'s family`}</strong>
+              {item.kind === "single" ? <span>Full portfolio</span> : null}
             </div>
             <div><b><Money value={sum.value} /></b></div>
           </button>

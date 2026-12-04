@@ -172,14 +172,16 @@ export default defineConfig({
     tailwindcss(),
     clientBooks(),
     VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
       registerType: "autoUpdate",
+      injectRegister: false,
       manifest: false,
-      includeAssets: ["icon.svg", "manifest.webmanifest"],
-      workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
-        navigateFallback: "index.html",
-        navigateFallbackDenylist: [/^\/api\//],
-        cleanupOutdatedCaches: true,
+      includeAssets: ["icon.svg", "icon-192.png", "icon-512.png", "manifest.webmanifest"],
+      injectManifest: {
+        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff,woff2}"],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),
   ],

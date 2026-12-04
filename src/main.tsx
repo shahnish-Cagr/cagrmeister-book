@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { configure } from "toast-anchor";
+import { registerSW } from "virtual:pwa-register";
 import { audit } from "./data/book";
 import { App } from "./App";
 import "./index.css";
@@ -23,6 +24,15 @@ configure({
 });
 
 audit();
+
+if (import.meta.env.PROD) {
+  registerSW({
+    immediate: true,
+    onNeedReload() {
+      // A new shell is ready. Leave the open book on screen.
+    },
+  });
+}
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
 

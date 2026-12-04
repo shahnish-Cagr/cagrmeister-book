@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, t
 import { Link } from "react-router";
 import { CartesianGrid, Cell, Legend, Line, LineChart as ReLine, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { inr, longDate, pct, rupee, signedPct, signedRupee, units } from "./format";
-import { bookById, memberName, sideLabel, type Position, type Transaction } from "./data/book";
+import { bookById, memberName, round2, sideLabel, type Position, type Transaction } from "./data/book";
 import { usePortal } from "./state";
 
 export function Money({ value, signed = false, tone = false }: { value: number; signed?: boolean; tone?: boolean }) {
@@ -736,19 +736,83 @@ export function HoldingRow({ row }: { row: Position }) {
 export function TxnRow({ txn }: { txn: Transaction }) {
   return (
     <Link className="transaction-row" to={`/transactions/${txn.id}`}>
+      <TxnSummary txn={txn} qty={txn.qty} amount={txn.amount} price={txn.price} />
+      <Caret />
+    </Link>
+  );
+}
+
+export function TxnBundle({ txns }: { txns: Transaction[] }) {
+  const { bookId } = usePortal();
+  const [open, setOpen] = useState(false);
+  const members = new Set(txns.map((txn) => txn.member));
+  if (txns.length < 2 || members.size < 2) {
+    return txns.map((txn) => <TxnRow key={txn.id} txn={txn} />);
+  }
+  const head = txns[0];
+  const qty = round2(txns.reduce((sum, txn) => sum + txn.qty, 0));
+  const amount = round2(txns.reduce((sum, txn) => sum + txn.amount, 0));
+  const price = txns.every((txn) => txn.price === head.price) ? head.price : null;
+  const ordered = [...txns].sort((a, b) => memberName(bookId, a.member).localeCompare(memberName(bookId, b.member)) || b.amount - a.amount);
+  return (
+    <div className={open ? "txn-bundle open" : "txn-bundle"}>
+      <button type="button" className="transaction-row" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <TxnSummary txn={head} qty={qty} amount={amount} price={price} members={members.size} />
+        <Caret />
+      </button>
+      {open ? (
+        <div className="txn-split">
+          {ordered.map((txn) => (
+            <Link key={txn.id} className="txn-split-row" to={`/transactions/${txn.id}`}>
+              <span>
+                <strong>{memberName(bookId, txn.member)}</strong>
+                <span>
+                  {txn.side === "buy" || txn.side === "sell" ? <><span className="num">{units(txn.qty)}</span> qty @ <Money value={txn.price} /></> : null}
+                  {txn.side === "dividend" ? <><span className="num">{units(txn.qty)}</span> shares</> : null}
+                </span>
+              </span>
+              <b><Money value={txn.amount} /></b>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TxnSummary({
+  txn,
+  qty,
+  amount,
+  price,
+  members,
+}: {
+  txn: Transaction;
+  qty: number;
+  amount: number;
+  price: number | null;
+  members?: number;
+}) {
+  return (
+    <>
       <span className={txn.side === "sell" ? "trade-badge sell" : "trade-badge"}>{sideLabel(txn.side).toUpperCase()}</span>
       <div>
         <strong>{txn.name}</strong>
         <span>
           {longDate(txn.date)}
-          {txn.side === "buy" || txn.side === "sell" ? <> · <span className="num">{units(txn.qty)}</span> qty @ <Money value={txn.price} /></> : null}
-          {txn.side === "dividend" ? <> · <span className="num">{units(txn.qty)}</span> shares</> : null}
+          {txn.side === "buy" || txn.side === "sell" ? <>
+            {" · "}
+            <span className="num">{units(qty)}</span>
+            {" qty"}
+            {price != null ? <> @ <Money value={price} /></> : null}
+          </> : null}
+          {txn.side === "dividend" ? <> · <span className="num">{units(qty)}</span> shares</> : null}
           {txn.side === "inflow" ? " · Capital added" : null}
+          {members ? <> · <span className="num">{members}</span> members</> : null}
         </span>
       </div>
-      <b><Money value={txn.amount} /></b>
-      <Caret />
-    </Link>
+      <b><Money value={amount} /></b>
+    </>
   );
 }
 
