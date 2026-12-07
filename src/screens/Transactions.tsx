@@ -67,18 +67,24 @@ export function Transactions() {
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
+  const present = SIDES.filter((item) => item.id === "all" || source.some((txn) => matchesFilter(txn.side, item.id)));
+  const activeSide = present.some((item) => item.id === side) ? side : "all";
+  useEffect(() => {
+    if (side !== activeSide) setSide(activeSide);
+  }, [side, activeSide]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const end = to ?? from;
     return source.filter((txn) => {
       const hay = `${txn.name} ${txn.symbol}`.toLowerCase();
       if (q && !hay.includes(q)) return false;
-      if (!matchesFilter(txn.side, side)) return false;
+      if (!matchesFilter(txn.side, activeSide)) return false;
       if (from && txn.date < from) return false;
       if (end && txn.date > end) return false;
       return true;
     });
-  }, [source, query, side, from, to]);
+  }, [source, query, activeSide, from, to]);
 
   const grouped = useMemo(() => groupFamilyTransactions(visible), [visible]);
   const buys = visible.filter((txn) => txn.side === "buy");
@@ -89,7 +95,7 @@ export function Transactions() {
   const paged = usePaged(grouped, pageSize, `${query}|${side}|${from}|${to}|${bookId}|${context}`, filters.page, (page) => {
     setFilters((current) => (current.page === page ? current : { ...current, page }));
   });
-  const active = SIDES.find((item) => item.id === side);
+  const active = present.find((item) => item.id === activeSide);
 
   return (
     <>
@@ -132,14 +138,16 @@ export function Transactions() {
           ) : null}
         </div>
       </div>
-      <div className="chip-row">
-        {SIDES.map((item) => (
-          <button key={item.id} type="button" className={side === item.id ? "active" : ""} onClick={() => setSide(item.id)}>{item.label}</button>
-        ))}
-      </div>
+      {present.length > 1 ? (
+        <div className="chip-row" role="group" aria-label="Activity">
+          {present.map((item) => (
+            <button key={item.id} type="button" className={activeSide === item.id ? "active" : ""} onClick={() => setSide(item.id)}>{item.label}</button>
+          ))}
+        </div>
+      ) : null}
       {grouped.length === 0 ? <Empty>No transactions match.</Empty> : (
         <section>
-          {side !== "all" && active ? <h2 className="side-label">{active.label}</h2> : null}
+          {activeSide !== "all" && active ? <h2 className="side-label">{active.label}</h2> : null}
           {monthGroups(paged.slice).map((group) => (
             <div key={group.key}>
               <p className="date-label">{group.label}</p>

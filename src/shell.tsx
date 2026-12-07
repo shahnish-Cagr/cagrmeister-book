@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, Link } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
+import { useGoBack } from "./back";
 import { BOOKS, bookById, bookGroups, contextName, findPosition, positionsFor, totals, type BookId, type ContextId } from "./data/book";
 import { Money, Sheet } from "./components";
 import logo from "./assets/logo.png";
@@ -51,6 +52,7 @@ export function Shell() {
         : location.pathname === "/settings"
             ? { to: "/more", title: "Settings" }
             : null;
+  const goBack = useGoBack(backHeader?.to ?? "/");
   const [layout, setLayout] = useState(viewportLayout);
   useEffect(() => {
     const apply = () => setLayout(viewportLayout());
@@ -87,9 +89,9 @@ export function Shell() {
           <div className="header-left">
             {backHeader ? (
               <>
-                <Link className="icon-button" to={backHeader.to} aria-label="Go back">
+                <button type="button" className="icon-button" aria-label="Go back" onClick={goBack}>
                   <BackIcon />
-                </Link>
+                </button>
                 <span className="plain-title">{backHeader.title}</span>
               </>
             ) : (

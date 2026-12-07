@@ -1,10 +1,12 @@
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import { useGoBack } from "../back";
 import { assetLabel, findTransaction, memberName, sideLabel } from "../data/book";
 import { longDate, units } from "../format";
 import { Empty, Money } from "../components";
 
 export function Transaction() {
   const { id } = useParams();
+  const goBack = useGoBack("/transactions");
   const found = findTransaction(id ?? "");
   if (!found) return <Empty>That transaction is not in this book.</Empty>;
   const { book, txn } = found;
@@ -38,13 +40,13 @@ export function Transaction() {
         <div><span>Portfolio / member</span><b>{memberName(book.id, txn.member)}</b></div>
       </div>
       {txn.note ? <p className="quiet">{txn.note}</p> : null}
-      <Link className="secondary-button full" to="/transactions">
+      <button type="button" className="secondary-button full" onClick={goBack}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m15 18-6-6 6-6" />
           <path d="M9 12h11" />
         </svg>
-        Back to transactions
-      </Link>
+        Back
+      </button>
     </article>
   );
 }
