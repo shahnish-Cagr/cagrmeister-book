@@ -1,4 +1,4 @@
-import { round2, sleeveLabel, type AssetId, type Book, type Category, type FamilyGroup, type MarketQuote, type Position, type Side, type Transaction, type YearRow } from "../data/book";
+import { round2, sleeveLabel, type AssetId, type Book, type Category, type FamilyGroup, type MarketQuote, type PmsAccount, type PmsTwrr, type Position, type Side, type Transaction, type YearRow } from "../data/book";
 
 const ASSET: Record<string, AssetId> = {
   stocks: "stocks",
@@ -78,6 +78,7 @@ function demoBook(demo: Record<string, unknown>): Book | null {
     },
     warnings: [],
     market: marketBlock(demo, members.map((member) => text(member.id))),
+    account: accountOf(demo),
   };
 }
 
@@ -280,6 +281,46 @@ function categoriesOf(demo: Record<string, unknown>): Category[] {
     const label = text(row.label) || id;
     return id ? [{ id, label }] : [];
   });
+}
+
+function accountOf(demo: Record<string, unknown>): PmsAccount | null {
+  if (!isRecord(demo.account)) return null;
+  const account = demo.account;
+  const returns = isRecord(account.returns) ? account.returns : null;
+  const charges = Array.isArray(account.chargesByType) ? account.chargesByType.filter(isRecord) : [];
+  return {
+    cash: num(account.cash),
+    cashDate: text(field(account, "cashDate", "cash_date")),
+    liquidFundAtCost: num(field(account, "liquidFundAtCost", "liquid_fund_at_cost")),
+    holdingsValue: num(field(account, "holdingsValue", "holdings_value")),
+    totalValue: num(field(account, "totalValue", "total_value")),
+    moneyIn: num(field(account, "moneyIn", "money_in")),
+    moneyOut: num(field(account, "moneyOut", "money_out")),
+    charges: num(account.charges),
+    chargesByType: charges
+      .map((row) => ({ type: text(row.type) || "Charge", amount: num(row.amount) }))
+      .sort((a, b) => b.amount - a.amount),
+    otherIncome: num(field(account, "otherIncome", "other_income")),
+    gainAfterCharges: numOrNull(field(account, "gainAfterCharges", "gain_after_charges")),
+    gainBeforeCharges: numOrNull(field(account, "gainBeforeCharges", "gain_before_charges")),
+    returns: returns ? {
+      xirrAfterCharges: numOrNull(field(returns, "xirrAfterCharges", "xirr_after_charges")),
+      xirrBeforeCharges: numOrNull(field(returns, "xirrBeforeCharges", "xirr_before_charges")),
+      xirrBasis: text(field(returns, "xirrBasis", "xirr_basis")) || "XIRR",
+      twrr: Array.isArray(returns.twrr) ? returns.twrr.filter(isRecord).map(twrrOf) : [],
+    } : null,
+  };
+}
+
+function twrrOf(row: Record<string, unknown>): PmsTwrr {
+  return {
+    period: text(row.period),
+    from: text(row.from),
+    to: text(row.to),
+    afterCharges: numOrNull(field(row, "afterCharges", "after_charges")),
+    beforeCharges: numOrNull(field(row, "beforeCharges", "before_charges")),
+    annualised: row.annualised === true,
+  };
 }
 
 function assetOf(sleeve: string, name: string): AssetId {

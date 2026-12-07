@@ -200,8 +200,24 @@ main {
   box-shadow: 0 0 0 28px rgba(255, 255, 255, 0.024);
 }
 .wealth-label, .wealth-value, .wealth-metrics { position: relative; z-index: 1; }
-.wealth-label { display: flex; justify-content: space-between; align-items: center; color: #c5d2d9; font-size: 14px; }
-.wealth-label button { padding: 2px; border: 0; background: none; color: #cad7dc; }
+.wealth-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #c5d2d9; font-size: 14px; }
+.wealth-label > span:first-child { min-width: 0; }
+.wealth-tools { display: flex; align-items: center; flex: none; gap: 2px; }
+.wealth-eye { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #cad7dc; }
+.expense-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: #c5d2d9; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.expense-toggle i { position: relative; width: 28px; height: 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); }
+.expense-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.2s ease; }
+.expense-toggle.on { color: #fff; }
+.expense-toggle.on i { background: #fff; }
+.expense-toggle.on i::after { background: var(--navy); transform: translateX(12px); }
+.expense-toggle.on-light { color: var(--navy); }
+.expense-toggle.on-light i { background: rgba(19, 47, 67, 0.22); }
+.expense-toggle.on-light.on { color: var(--navy); }
+.expense-toggle.on-light.on i { background: var(--navy); }
+.expense-toggle.on-light.on i::after { background: #fff; }
+.page-heading:has(.expense-toggle) { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.page-heading:has(.expense-toggle) > div { min-width: 0; flex: 1; }
+.page-heading:has(.expense-toggle) .expense-toggle { flex: none; margin-top: 14px; }
 .wealth-value { margin: 8px 0 3px; }
 .wealth-value .num { font-size: 26px; letter-spacing: -0.03em; }
 .as-of, .asof { color: #98aeba; font-size: 13px; }
@@ -213,9 +229,18 @@ main {
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.13);
 }
-.view-mobile .wealth-metrics { grid-template-columns: 1fr 1fr; gap: 8px; }
+.wealth-metrics.has-twrr { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 860px) {
+  .wealth-metrics.has-twrr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.view-mobile .wealth-metrics,
+.view-mobile .wealth-metrics.has-twrr { grid-template-columns: 1fr 1fr; gap: 8px; }
+.view-mobile .wealth-metrics.has-twrr .metric-twrr { grid-column: 2; }
 @media (max-width: 699px) {
   .wealth-card { padding-left: 14px; padding-right: 14px; }
+  .wealth-metrics,
+  .wealth-metrics.has-twrr { grid-template-columns: 1fr 1fr; }
+  .wealth-metrics.has-twrr .metric-twrr { grid-column: 2; }
 }
 .metric { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .metric span { color: var(--muted); font-size: 11px; }
@@ -425,7 +450,10 @@ main {
 .transaction-row > div, .security-name, .security-value { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .transaction-row strong, .security-name strong { overflow: hidden; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .transaction-row span, .security-name span, .security-value span { color: var(--muted); font-size: 10px; }
-.transaction-row .trade-badge { color: var(--teal); }
+.transaction-row > .trade-badge {
+  box-sizing: border-box;
+  width: 92px;
+}
 .transaction-row .trade-badge.sell { color: var(--coral); }
 .transaction-row > b, .security-value strong { font-size: 11px; white-space: nowrap; }
 .security-value strong { font-size: 11px; white-space: nowrap; }

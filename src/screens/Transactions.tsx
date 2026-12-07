@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bookById, transactionsFor, type Side, type Transaction } from "../data/book";
-import { Empty, Money, Pager, TxnBundle, usePaged } from "../components";
+import { Empty, ExpenseToggle, Money, Pager, TxnBundle, usePaged } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -94,9 +94,12 @@ export function Transactions() {
   return (
     <>
       <header className="page-heading">
-        <p className="eyebrow">Activity</p>
-        <h1>Transactions</h1>
-        <p>Portfolio manager activity</p>
+        <div>
+          <p className="eyebrow">Activity</p>
+          <h1>Transactions</h1>
+          <p>Portfolio manager activity</p>
+        </div>
+        <ExpenseToggle surface="light" />
       </header>
       <section className="transaction-summary">
         <div><span>Total buys</span><b><Money value={buyTotal} /></b></div>

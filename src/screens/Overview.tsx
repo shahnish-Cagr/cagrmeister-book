@@ -1,7 +1,7 @@
 import { Link } from "react-router";
-import { asOfLabel, bookById, breakdown, highlights, marketQuote, periodMeta, positionsFor, totals, type PeriodId } from "../data/book";
+import { asOfLabel, bookById, breakdown, expenseFigures, highlights, marketQuote, periodMeta, positionsFor, totals, type PeriodId } from "../data/book";
 import { inr } from "../format";
-import { ConicDonut, Money, Percent, PeriodChips, Spark, seriesReturn, sliceSeries } from "../components";
+import { ConicDonut, ExpenseToggle, Money, Percent, PeriodChips, Spark, seriesReturn, sliceSeries } from "../components";
 import { greeting, usePortal } from "../state";
 
 export function Overview() {
@@ -11,6 +11,7 @@ export function Overview() {
   const all = positionsFor(portal.bookId, portal.context, false);
   const sum = totals(all);
   const xirr = marketQuote(portal.bookId, portal.context)?.xirr ?? null;
+  const shown = expenseFigures(book.account, portal.expenses, { value: sum.value, gain: sum.gain, xirr });
   const facts = highlights(rows, all);
   const assets = breakdown(rows, "asset", portal.bookId);
   const largestSector = [...breakdown(rows, "sector", portal.bookId)].sort((a, b) => b.weight - a.weight)[0];
@@ -59,19 +60,24 @@ export function Overview() {
       <section className="wealth-card">
         <div className="wealth-label">
           <span>{sum.priced ? "Current portfolio value" : "Book value"}</span>
-          <button type="button" aria-label="Toggle value visibility" onClick={() => portal.setHidden(!portal.hidden)}>
-            <Eye off={portal.hidden} />
-          </button>
+          <span className="wealth-tools">
+            {book.account ? (
+              <ExpenseToggle />
+            ) : null}
+            <button type="button" className="wealth-eye" aria-label="Toggle value visibility" onClick={() => portal.setHidden(!portal.hidden)}>
+              <Eye off={portal.hidden} />
+            </button>
+          </span>
         </div>
-        <div className="wealth-value"><Money value={sum.value} /></div>
+        <div className="wealth-value"><Money value={shown.value} /></div>
         <div className="as-of">
           {sum.priced && market ? <>As of <span className="num">{asOfLabel(market.asOf)}</span></> : <>At cost · <span className="num">{asOfLabel(book.asOf)}</span></>}
         </div>
-        <div className="wealth-metrics">
+        <div className={book.account ? "wealth-metrics has-twrr" : "wealth-metrics"}>
           {sum.priced ? <div className="metric"><span>Invested amount</span><strong><Money value={sum.cost} /></strong></div> : null}
           <div className="metric">
             <span>Unrealised gain/loss</span>
-            <strong><Money value={sum.gain} tone /></strong>
+            <strong><Money value={shown.gain} tone /></strong>
           </div>
           <div className="metric">
             <span>Realised gain/loss</span>
@@ -79,8 +85,14 @@ export function Overview() {
           </div>
           <div className="metric">
             <span>XIRR</span>
-            <strong>{xirr != null ? <Percent value={xirr} /> : <span className="num">—</span>}</strong>
+            <strong>{shown.xirr != null ? <Percent value={shown.xirr} /> : <span className="num">—</span>}</strong>
           </div>
+          {book.account ? (
+            <div className="metric metric-twrr">
+              <span>TWRR</span>
+              <strong>{shown.twrr != null ? <Percent value={shown.twrr} /> : <span className="num">—</span>}</strong>
+            </div>
+          ) : null}
         </div>
       </section>
 

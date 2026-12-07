@@ -115,6 +115,36 @@ export type MarketBlock = {
   members: Record<string, { inv: MarketQuote; fo: MarketQuote }>;
 };
 
+export type PmsTwrr = {
+  period: string;
+  from: string;
+  to: string;
+  afterCharges: number | null;
+  beforeCharges: number | null;
+  annualised: boolean;
+};
+
+export type PmsAccount = {
+  cash: number;
+  cashDate: string;
+  liquidFundAtCost: number;
+  holdingsValue: number;
+  totalValue: number;
+  moneyIn: number;
+  moneyOut: number;
+  charges: number;
+  chargesByType: { type: string; amount: number }[];
+  otherIncome: number;
+  gainAfterCharges: number | null;
+  gainBeforeCharges: number | null;
+  returns: {
+    xirrAfterCharges: number | null;
+    xirrBeforeCharges: number | null;
+    xirrBasis: string;
+    twrr: PmsTwrr[];
+  } | null;
+};
+
 export type Book = {
   id: BookId;
   name: string;
@@ -133,6 +163,7 @@ export type Book = {
   };
   warnings: string[];
   market: MarketBlock | null;
+  account?: PmsAccount | null;
 };
 
 type LedgerFile = {
@@ -205,6 +236,27 @@ export function contextName(bookId: BookId, id: ContextId): string {
     return bookGroups(bookById(bookId)).find((item) => item.id === id.slice(2))?.name ?? id;
   }
   return memberName(bookId, id);
+}
+
+export function expenseFigures(
+  account: PmsAccount | null | undefined,
+  expenses: boolean,
+  base: { value: number; gain: number; xirr: number | null },
+) {
+  const charged = Boolean(account && expenses);
+  const since = account?.returns?.twrr.find((row) => row.period === "since_inception") ?? null;
+  return {
+    value: charged && account ? account.totalValue : base.value,
+    gain: charged && account && account.gainAfterCharges != null ? account.gainAfterCharges : base.gain,
+    xirr: charged && account?.returns ? account.returns.xirrAfterCharges : base.xirr,
+    twrr: since ? (charged ? since.afterCharges : since.beforeCharges) : null,
+  };
+}
+
+export function periodTwrr(account: PmsAccount | null | undefined, expenses: boolean, period: string) {
+  if (!account?.returns || !expenses) return null;
+  const key = period === "all" ? "since_inception" : period;
+  return account.returns.twrr.find((row) => row.period === key)?.afterCharges ?? null;
 }
 
 export function marketQuote(bookId: BookId, context: ContextId): MarketQuote | null {

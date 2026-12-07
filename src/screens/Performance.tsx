@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { PERIODS, asOfLabel, bookById, periodMeta, type PeriodId } from "../data/book";
-import { Percent, PeriodChips, Spark, seriesReturn, windowPoints } from "../components";
+import { PERIODS, asOfLabel, bookById, periodMeta, periodTwrr, type PeriodId } from "../data/book";
+import { ExpenseToggle, Percent, PeriodChips, Spark, seriesReturn, windowPoints } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -65,6 +65,8 @@ export function Performance() {
   const compared = indices.find((line) => selected.includes(line.label));
   const bench = compared ? seriesReturn(compared.points) : null;
   const periodLabel = portal.period === "all" ? "Since inception" : periodMeta(portal.period).label;
+  const chargedReturn = periodTwrr(bookById(portal.bookId).account, portal.expenses, portal.period);
+  const shownLead = chargedReturn != null ? chargedReturn : lead;
 
   function toggle(label: string) {
     setPicked((current) => {
@@ -78,18 +80,21 @@ export function Performance() {
   return (
     <>
       <header className="page-heading">
-        <p className="eyebrow">Analytics</p>
-        <h1>Performance</h1>
-        <p>Measured against your selected benchmark</p>
+        <div>
+          <p className="eyebrow">Analytics</p>
+          <h1>Performance</h1>
+          <p>Measured against your selected benchmark</p>
+        </div>
+        <ExpenseToggle surface="light" />
       </header>
       <section className="performance-hero">
         <div>
           <span>Portfolio return · {periodMeta(portal.period).label}</span>
-          <strong>{lead != null ? <Percent value={lead} /> : "—"}</strong>
+          <strong>{shownLead != null ? <Percent value={shownLead} /> : "—"}</strong>
         </div>
         <div>
           <span>Outperformance</span>
-          <b>{lead != null && bench != null ? <Percent value={lead - bench} /> : "—"}</b>
+          <b>{shownLead != null && bench != null ? <Percent value={shownLead - bench} /> : "—"}</b>
           <small>{compared ? `vs ${compared.label}` : "Choose an index below"}</small>
         </div>
       </section>

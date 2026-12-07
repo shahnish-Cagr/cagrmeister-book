@@ -1,5 +1,5 @@
-import { breakdown, positionsFor, totals } from "../data/book";
-import { ConicDonut, Money } from "../components";
+import { bookById, breakdown, positionsFor, totals } from "../data/book";
+import { ConicDonut, ExpenseToggle, Money } from "../components";
 import { pct, rupee } from "../format";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
@@ -23,22 +23,27 @@ export function Allocation() {
   const picked = choice.picked;
   const setPicked = (next: string | null) => setChoice((current) => ({ ...current, picked: next }));
   const rows = positionsFor(portal.bookId, portal.context);
-  const portfolio = totals(rows).value;
+  const holdingsValue = totals(rows).value;
+  const account = bookById(portal.bookId).account;
+  const portfolio = account && portal.expenses ? account.totalValue : holdingsValue;
   const assets = breakdown(rows, "asset", portal.bookId).filter((row) => row.weight > 0);
   const sectors = breakdown(rows.filter((row) => row.asset === "stocks"), "sector", portal.bookId).map((row) => ({
     ...row,
-    weight: portfolio ? row.value / portfolio : 0,
+    weight: holdingsValue ? row.value / holdingsValue : 0,
   }));
   const members = breakdown(rows, "member", portal.bookId);
   const top = [...rows].filter((row) => row.asset !== "cash").sort((a, b) => b.value - a.value).slice(0, 10);
   const sectorMax = Math.max(...sectors.map((row) => row.weight), 0.01);
-  const holdingMax = Math.max(...top.map((row) => (portfolio ? row.value / portfolio : 0)), 0.01);
+  const holdingMax = Math.max(...top.map((row) => (holdingsValue ? row.value / holdingsValue : 0)), 0.01);
   return (
     <div className="stack allocation">
       <header className="page-heading">
-        <p className="eyebrow">Distribution</p>
-        <h1>Allocation</h1>
-        <p>How your wealth is distributed</p>
+        <div>
+          <p className="eyebrow">Distribution</p>
+          <h1>Allocation</h1>
+          <p>How your wealth is distributed</p>
+        </div>
+        <ExpenseToggle surface="light" />
       </header>
       <div className="segmented" role="tablist">
         {TABS.map((name) => (
@@ -78,7 +83,7 @@ export function Allocation() {
       {tab === "Holdings" ? (
         <div className="bar-list">
           {top.map((row, index) => {
-            const weight = portfolio ? row.value / portfolio : 0;
+            const weight = holdingsValue ? row.value / holdingsValue : 0;
             return (
               <div key={row.id}>
                 <div>

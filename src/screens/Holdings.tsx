@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { bookById, bookCategories, contextSleeveIds, highlights, marketBooks, positionsFor, sleeveLabel, totals, type Position } from "../data/book";
-import { Empty, HoldingBundle, Money, Pager, Percent, usePaged } from "../components";
+import { bookById, bookCategories, contextSleeveIds, expenseFigures, highlights, marketBooks, positionsFor, sleeveLabel, totals, type Position } from "../data/book";
+import { Empty, ExpenseToggle, HoldingBundle, Money, Pager, Percent, usePaged } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -42,7 +42,7 @@ function isHoldings(value: unknown): value is HoldingsFilters {
 }
 
 export function Holdings() {
-  const { bookId, context, code } = usePortal();
+  const { bookId, context, code, expenses } = usePortal();
   const book = bookById(bookId);
   const rows = positionsFor(bookId, context);
   const all = positionsFor(bookId, context, false);
@@ -67,6 +67,7 @@ export function Holdings() {
   const xirr = selected === "all"
     ? books.inv?.xirr ?? null
     : books.inv?.sleeves?.[selected]?.xirr ?? books.fo?.sleeves?.[selected]?.xirr ?? null;
+  const shown = expenseFigures(selected === "all" ? book.account : null, expenses, { value: sum.value, gain: sum.gain, xirr });
 
   const scopedRows = selected === "all" ? rows : rows.filter((row) => row.sleeve === selected);
   const hasGainers = scopedRows.some((row) => (row.unrealisedPct ?? row.gainPct) > 0);
@@ -113,9 +114,12 @@ export function Holdings() {
   return (
     <>
       <header className="page-heading">
-        <p className="eyebrow">Portfolio</p>
-        <h1>Holdings</h1>
-        <p><span className="num">{facts.holdingCount}</span> securities across <span className="num">{sectors.length}</span> sectors</p>
+        <div>
+          <p className="eyebrow">Portfolio</p>
+          <h1>Holdings</h1>
+          <p><span className="num">{facts.holdingCount}</span> securities across <span className="num">{sectors.length}</span> sectors</p>
+        </div>
+        <ExpenseToggle surface="light" />
       </header>
       {categories.length ? (
         <div className="chip-row category-row" role="group" aria-label="Category">
@@ -126,10 +130,10 @@ export function Holdings() {
         </div>
       ) : null}
       <section className="summary-band">
-        <div className="metric"><span>{sum.priced ? "Current value" : "Book value"}</span><strong><Money value={sum.value} /></strong></div>
-        <div className="metric"><span>Unrealised gain/loss</span><strong><Money value={sum.gain} signed /></strong></div>
+        <div className="metric"><span>{sum.priced ? "Current value" : "Book value"}</span><strong><Money value={shown.value} /></strong></div>
+        <div className="metric"><span>Unrealised gain/loss</span><strong><Money value={shown.gain} signed /></strong></div>
         <div className="metric"><span>Realised gain/loss</span><strong><Money value={sum.realised} signed /></strong></div>
-        <div className="metric"><span>XIRR</span><strong>{xirr != null ? <Percent value={xirr} /> : <span className="num">—</span>}</strong></div>
+        <div className="metric"><span>XIRR</span><strong>{shown.xirr != null ? <Percent value={shown.xirr} /> : <span className="num">—</span>}</strong></div>
       </section>
       <div className="search-row">
         <label className="search-box">

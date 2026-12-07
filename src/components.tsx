@@ -12,6 +12,23 @@ export function Money({ value, signed = false, tone = false }: { value: number; 
   return <span className={`num ${toneClass}${hidden ? " privacy-blur" : ""}`}>{text}</span>;
 }
 
+export function ExpenseToggle({ surface = "dark" }: { surface?: "dark" | "light" }) {
+  const { bookId, expenses, setExpenses } = usePortal();
+  if (!bookById(bookId).account) return null;
+  const onLight = surface === "light" ? " on-light" : "";
+  return (
+    <button
+      type="button"
+      className={expenses ? `expense-toggle on${onLight}` : `expense-toggle${onLight}`}
+      aria-pressed={expenses}
+      onClick={() => setExpenses(!expenses)}
+    >
+      <span>{expenses ? "Expenses on" : "Expenses off"}</span>
+      <i aria-hidden="true" />
+    </button>
+  );
+}
+
 export function Percent({ value, digits = 2, tone = true }: { value: number; digits?: number; tone?: boolean }) {
   return <span className={`num${tone ? ` ${toneOf(value)}` : ""}`}>{signedPct(value, digits)}</span>;
 }

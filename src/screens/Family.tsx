@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router";
-import { bookById, bookGroups, positionsFor, totals } from "../data/book";
-import { Money, Percent } from "../components";
+import { bookById, bookGroups, expenseFigures, positionsFor, totals } from "../data/book";
+import { ExpenseToggle, Money, Percent } from "../components";
 import { usePortal } from "../state";
 
 export function Family() {
@@ -8,6 +8,7 @@ export function Family() {
   const navigate = useNavigate();
   const book = bookById(portal.bookId);
   const family = totals(positionsFor(portal.bookId, "family"));
+  const shown = expenseFigures(book.account, portal.expenses, { value: family.value, gain: family.gain, xirr: null });
   const members = book.members
     .map((member) => ({ ...member, ...totals(positionsFor(portal.bookId, member.id, false)) }))
     .sort((a, b) => b.value - a.value);
@@ -25,18 +26,20 @@ export function Family() {
   return (
     <>
       <header className="page-heading">
-        <p className="eyebrow">Family office</p>
-        <h1>{book.name}</h1>
-        <p>Consolidated across <span className="num">{members.length}</span> {members.length === 1 ? "member" : "members"}</p>
+        <div>
+          <p className="eyebrow">Family office</p>
+          <h1>{book.name}</h1>
+          <p>Consolidated across <span className="num">{members.length}</span> {members.length === 1 ? "member" : "members"}</p>
+        </div>
+        <ExpenseToggle surface="light" />
       </header>
       <section className="family-hero">
         <span>Total family wealth</span>
-        <strong><Money value={family.value} /></strong>
-        <p className={family.gain < 0 ? "family-move down" : "family-move up"}>
+        <strong><Money value={shown.value} /></strong>
+        <p className={shown.gain < 0 ? "family-move down" : "family-move up"}>
           <span className="move-tag">Unrealised gain/loss</span>
-          <Money value={family.gain} signed />
-          {" · "}
-          <Percent value={family.gainPct} />
+          <Money value={shown.gain} signed />
+          {portal.expenses && book.account ? null : <>{" · "}<Percent value={family.gainPct} /></>}
         </p>
         <p className="family-realised">
           <span>Realised gain/loss</span>

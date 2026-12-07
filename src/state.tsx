@@ -15,6 +15,8 @@ type Portal = {
   setContext: (id: ContextId) => void;
   hidden: boolean;
   setHidden: (value: boolean) => void;
+  expenses: boolean;
+  setExpenses: (value: boolean) => void;
   period: PeriodId;
   setPeriod: (id: PeriodId) => void;
   offline: boolean;
@@ -100,6 +102,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const [bookId, setBookId] = useState<BookId>("bhuta");
   const [context, setContext] = useState<ContextId>("family");
   const [hidden, setHidden] = useState(false);
+  const [expenses, setExpenses] = useState(false);
   const [period, setPeriod] = useState<PeriodId>("1y");
   const [forcedOffline, setForcedOffline] = useState(false);
   const [browserOffline, setBrowserOffline] = useState(
@@ -296,11 +299,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     setBook: (id: BookId) => {
       setBookId(id);
       setContext("family");
+      setExpenses(false);
     },
     context,
     setContext,
     hidden,
     setHidden,
+    expenses,
+    setExpenses,
     period,
     setPeriod,
     offline,
@@ -347,7 +353,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         window.setTimeout(() => setPhase("idle"), 1800);
       });
     },
-  }), [bookId, context, hidden, period, offline, status, lastSync, contextOpen, code, booting, gateError]);
+  }), [bookId, context, hidden, expenses, period, offline, status, lastSync, contextOpen, code, booting, gateError]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
