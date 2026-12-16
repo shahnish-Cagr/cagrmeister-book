@@ -16,6 +16,7 @@ const PRIMARY = [
 const MORE = [
   { to: "/allocation", label: "Allocation" },
   { to: "/family", label: "Family" },
+  { to: "/reports", label: "Reports" },
   { to: "/settings", label: "Settings" },
 ];
 
@@ -49,7 +50,9 @@ export function Shell() {
       ? { to: "/more", title: "Portfolio allocation" }
       : location.pathname === "/family"
         ? { to: "/more", title: "Family portfolio" }
-        : location.pathname === "/settings"
+        : location.pathname === "/reports"
+          ? { to: "/more", title: "Reports" }
+          : location.pathname === "/settings"
             ? { to: "/more", title: "Settings" }
             : null;
   const goBack = useGoBack(backHeader?.to ?? "/");

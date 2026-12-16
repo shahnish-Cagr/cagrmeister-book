@@ -38,6 +38,39 @@ async function post(path: string, code: string): Promise<Response> {
   });
 }
 
+export type MonthEndDates = { from: string; to: string };
+
+export async function loadMonthEndDates(appCode: string): Promise<MonthEndDates | { message: string }> {
+  const response = await fetch(`/api/reports/month-end-values/dates?${new URLSearchParams({ appCode })}`);
+  if (!response.ok) return { message: await reportMessage(response) };
+  const body = await response.json() as { from?: unknown; to?: unknown };
+  if (typeof body.from !== "string" || typeof body.to !== "string") return { message: "Something went wrong" };
+  return { from: body.from, to: body.to };
+}
+
+export async function downloadMonthEndValues(appCode: string, date: string, format: "pdf" | "xlsx") {
+  const response = await fetch(`/api/reports/month-end-values?${new URLSearchParams({ appCode, date, format })}`);
+  if (!response.ok) throw new Error(await reportMessage(response));
+  const header = response.headers.get("content-disposition") ?? "";
+  const encoded = /filename\*=UTF-8''([^;]+)/.exec(header)?.[1];
+  const plain = /filename="([^"]+)"/.exec(header)?.[1];
+  const name = encoded ? decodeURIComponent(encoded) : plain || `Month End Values - ${date}.${format}`;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function reportMessage(response: Response) {
+  const body = await response.json().catch(() => null) as { message?: unknown } | null;
+  const message = body && typeof body.message === "string" ? body.message : "";
+  if (response.status === 503) return message || "Please try again in a minute";
+  if (response.status === 500) return "Something went wrong";
+  return message || "Something went wrong";
+}
+
 export async function downloadPortfolioReport(code: string, year: number, endYear: number) {
   const response = await fetch("/api/client/report", {
     method: "POST",

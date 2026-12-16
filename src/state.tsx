@@ -16,7 +16,6 @@ type Portal = {
   hidden: boolean;
   setHidden: (value: boolean) => void;
   expenses: boolean;
-  setExpenses: (value: boolean) => void;
   period: PeriodId;
   setPeriod: (id: PeriodId) => void;
   offline: boolean;
@@ -102,7 +101,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const [bookId, setBookId] = useState<BookId>("bhuta");
   const [context, setContext] = useState<ContextId>("family");
   const [hidden, setHidden] = useState(false);
-  const [expenses, setExpenses] = useState(false);
+  const expenses = true;
   const [period, setPeriod] = useState<PeriodId>("1y");
   const [forcedOffline, setForcedOffline] = useState(false);
   const [browserOffline, setBrowserOffline] = useState(
@@ -299,14 +298,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     setBook: (id: BookId) => {
       setBookId(id);
       setContext("family");
-      setExpenses(false);
     },
     context,
     setContext,
     hidden,
     setHidden,
     expenses,
-    setExpenses,
     period,
     setPeriod,
     offline,

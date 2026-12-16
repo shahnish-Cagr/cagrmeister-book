@@ -62,3 +62,10 @@ export function longDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} ${MONTHS[(m ?? 1) - 1]} ${y}`;
 }
+
+/** "2026-12-03" → "03 Dec 2026", read as a calendar date so it never shifts a day. */
+export function dated(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return `${String(d).padStart(2, "0")} ${MONTHS[m - 1] ?? ""} ${y}`;
+}

@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { asOfLabel, bookById, breakdown, expenseFigures, highlights, marketQuote, periodMeta, positionsFor, totals, type PeriodId } from "../data/book";
 import { inr } from "../format";
-import { ConicDonut, ExpenseToggle, Money, Percent, PeriodChips, Spark, seriesReturn, sliceSeries } from "../components";
+import { ConicDonut, Money, Percent, PeriodChips, Spark, seriesReturn, sliceSeries } from "../components";
 import { greeting, usePortal } from "../state";
 
 export function Overview() {
@@ -61,9 +61,6 @@ export function Overview() {
         <div className="wealth-label">
           <span>{sum.priced ? "Current portfolio value" : "Book value"}</span>
           <span className="wealth-tools">
-            {book.account ? (
-              <ExpenseToggle />
-            ) : null}
             <button type="button" className="wealth-eye" aria-label="Toggle value visibility" onClick={() => portal.setHidden(!portal.hidden)}>
               <Eye off={portal.hidden} />
             </button>

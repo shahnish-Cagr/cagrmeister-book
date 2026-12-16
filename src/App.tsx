@@ -14,6 +14,7 @@ import { Transaction } from "./screens/Transaction";
 import { Family } from "./screens/Family";
 import { Settings } from "./screens/Settings";
 import { More } from "./screens/More";
+import { Reports } from "./screens/Reports";
 
 function Restore() {
   return (
@@ -78,6 +79,7 @@ function Gate() {
           <Route path="/transactions/:id" element={<Transaction />} />
           <Route path="/family" element={<Family />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/reports" element={<Reports />} />
           <Route path="/more" element={<More />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

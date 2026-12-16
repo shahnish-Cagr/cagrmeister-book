@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { PERIODS, asOfLabel, bookById, periodMeta, periodTwrr, type PeriodId } from "../data/book";
-import { ExpenseToggle, Percent, PeriodChips, Spark, seriesReturn, windowPoints } from "../components";
+import { Percent, PeriodChips, Spark, seriesReturn, windowPoints } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -85,7 +85,6 @@ export function Performance() {
           <h1>Performance</h1>
           <p>Measured against your selected benchmark</p>
         </div>
-        <ExpenseToggle surface="light" />
       </header>
       <section className="performance-hero">
         <div>

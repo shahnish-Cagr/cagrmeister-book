@@ -1,5 +1,5 @@
 import { bookById, breakdown, positionsFor, totals } from "../data/book";
-import { ConicDonut, ExpenseToggle, Money } from "../components";
+import { ConicDonut, Money } from "../components";
 import { pct, rupee } from "../format";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
@@ -43,7 +43,6 @@ export function Allocation() {
           <h1>Allocation</h1>
           <p>How your wealth is distributed</p>
         </div>
-        <ExpenseToggle surface="light" />
       </header>
       <div className="segmented" role="tablist">
         {TABS.map((name) => (

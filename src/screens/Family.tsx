@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router";
 import { bookById, bookGroups, expenseFigures, positionsFor, totals } from "../data/book";
-import { ExpenseToggle, Money, Percent } from "../components";
+import { Money, Percent } from "../components";
 import { usePortal } from "../state";
 
 export function Family() {
@@ -31,7 +31,6 @@ export function Family() {
           <h1>{book.name}</h1>
           <p>Consolidated across <span className="num">{members.length}</span> {members.length === 1 ? "member" : "members"}</p>
         </div>
-        <ExpenseToggle surface="light" />
       </header>
       <section className="family-hero">
         <span>Total family wealth</span>

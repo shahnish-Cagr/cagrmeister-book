@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { bookById, bookCategories, contextSleeveIds, expenseFigures, highlights, marketBooks, positionsFor, sleeveLabel, totals, type Position } from "../data/book";
-import { Empty, ExpenseToggle, HoldingBundle, Money, Pager, Percent, usePaged } from "../components";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { bookById, bookCategories, contextSleeveIds, expenseFigures, highlights, marketBooks, positionsFor, sleeveLabel, totals, type Cashflow, type Position } from "../data/book";
+import { Empty, HoldingBundle, Money, Pager, Percent, usePaged } from "../components";
+import { dated } from "../format";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
@@ -119,7 +120,6 @@ export function Holdings() {
           <h1>Holdings</h1>
           <p><span className="num">{facts.holdingCount}</span> securities across <span className="num">{sectors.length}</span> sectors</p>
         </div>
-        <ExpenseToggle surface="light" />
       </header>
       {categories.length ? (
         <div className="chip-row category-row" role="group" aria-label="Category">
@@ -146,11 +146,17 @@ export function Holdings() {
           ) : null}
         </label>
       </div>
-      {hasGainers || hasDecliners ? (
+      {hasGainers || hasDecliners || book.account?.cashflow ? (
         <div className="chip-row" role="group" aria-label="Result">
-          <button type="button" className={shownResult === "all" ? "active" : ""} onClick={() => setResult("all")}>All</button>
+          {hasGainers || hasDecliners ? <button type="button" className={shownResult === "all" ? "active" : ""} onClick={() => setResult("all")}>All</button> : null}
           {hasGainers ? <button type="button" className={shownResult === "up" ? "active" : ""} onClick={() => setResult("up")}>Gainers</button> : null}
           {hasDecliners ? <button type="button" className={shownResult === "down" ? "active" : ""} onClick={() => setResult("down")}>Decliners</button> : null}
+          {book.account?.cashflow ? (
+            <button type="button" className="cashflow-jump" onClick={jumpToCashflow}>
+              Cashflow
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+            </button>
+          ) : null}
         </div>
       ) : null}
       <div className="list-head">
@@ -177,7 +183,88 @@ export function Holdings() {
         {visible.length === 0 ? <Empty>Nothing matches this search.</Empty> : paged.slice.map((group) => <HoldingBundle key={group.id} rows={group.rows} />)}
       </div>
       <Pager page={paged.page} pages={paged.pages} total={visible.length} start={paged.start} size={pageSize} onPage={turn} />
+      {book.account?.cashflow ? <CashflowPanel flow={book.account.cashflow} /> : null}
     </>
+  );
+}
+
+function jumpToCashflow() {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("cashflow")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+}
+
+function CashflowPanel({ flow }: { flow: Cashflow }) {
+  const [open, setOpen] = useState(false);
+  const count = flow.entries.length;
+  return (
+    <section className="cashflow" id="cashflow" aria-label="Cashflow">
+      <p className="eyebrow">Cashflow</p>
+      <div className="cashflow-card">
+        <div className="cashflow-lines">
+          <div className="cashflow-line lead">
+            <span>Net invested</span>
+            <Money value={flow.netInvested} />
+          </div>
+          <div className="cashflow-line">
+            <span>Money added</span>
+            <Money value={flow.moneyIn} />
+          </div>
+          <div className="cashflow-line">
+            <span>Money out</span>
+            <Money value={flow.moneyOut} />
+          </div>
+          <div className="cashflow-line cash">
+            <span>Cash available</span>
+            <span className="cashflow-figure">
+              <Money value={flow.cash} />
+              {flow.cashDate ? <small>as on <span className="num">{dated(flow.cashDate)}</span></small> : null}
+            </span>
+          </div>
+        </div>
+        {flow.note ? <p className="cashflow-note">{flow.note}</p> : null}
+        {count ? (
+          <button type="button" className="cashflow-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            <span>{open ? "Hide" : "View all"} <span className="num">{count}</span> {count === 1 ? "entry" : "entries"}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        ) : null}
+        {open ? <CashflowLedger entries={flow.entries} /> : null}
+      </div>
+    </section>
+  );
+}
+
+function CashflowLedger({ entries }: { entries: Cashflow["entries"] }) {
+  const rows: ReactNode[] = [];
+  let year = "";
+  entries.forEach((entry, index) => {
+    const nextYear = entry.date.slice(0, 4);
+    if (nextYear && nextYear !== year) {
+      year = nextYear;
+      rows.push(<p className="cashflow-year" key={`year-${year}`}><span className="num">{year}</span></p>);
+    }
+    rows.push(
+      <div className={entry.type === "in" ? "cashflow-entry in" : "cashflow-entry out"} key={`${entry.date}:${index}`}>
+        <span className="when num">{dated(entry.date)}</span>
+        <span className="type">{entry.type === "in" ? "Money added" : "Money out"}</span>
+        <span className="amt">
+          <span className="sign num">{entry.type === "out" ? "−" : ""}</span>
+          <Money value={entry.amount} />
+        </span>
+        <span className="net"><Money value={entry.netInvested} /></span>
+      </div>,
+    );
+  });
+  return (
+    <div className="cashflow-entries">
+      <div className="cashflow-head" aria-hidden="true">
+        <span>Date</span>
+        <span>Type</span>
+        <span>Amount</span>
+        <span>Net</span>
+      </div>
+      {rows}
+    </div>
   );
 }
 

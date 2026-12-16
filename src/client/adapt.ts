@@ -1,4 +1,4 @@
-import { round2, sleeveLabel, type AssetId, type Book, type Category, type FamilyGroup, type MarketQuote, type PmsAccount, type PmsTwrr, type Position, type Side, type Transaction, type YearRow } from "../data/book";
+import { round2, sleeveLabel, type AssetId, type Book, type Cashflow, type CashflowEntry, type Category, type FamilyGroup, type MarketQuote, type PmsAccount, type PmsTwrr, type Position, type Side, type Transaction, type YearRow } from "../data/book";
 
 const ASSET: Record<string, AssetId> = {
   stocks: "stocks",
@@ -303,6 +303,7 @@ function accountOf(demo: Record<string, unknown>): PmsAccount | null {
     otherIncome: num(field(account, "otherIncome", "other_income")),
     gainAfterCharges: numOrNull(field(account, "gainAfterCharges", "gain_after_charges")),
     gainBeforeCharges: numOrNull(field(account, "gainBeforeCharges", "gain_before_charges")),
+    cashflow: cashflowOf(account),
     returns: returns ? {
       xirrAfterCharges: numOrNull(field(returns, "xirrAfterCharges", "xirr_after_charges")),
       xirrBeforeCharges: numOrNull(field(returns, "xirrBeforeCharges", "xirr_before_charges")),
@@ -310,6 +311,36 @@ function accountOf(demo: Record<string, unknown>): PmsAccount | null {
       twrr: Array.isArray(returns.twrr) ? returns.twrr.filter(isRecord).map(twrrOf) : [],
     } : null,
   };
+}
+
+function cashflowOf(account: Record<string, unknown>): Cashflow | null {
+  const raw = field(account, "cashflow");
+  if (!isRecord(raw)) return null;
+  const entries = Array.isArray(raw.entries) ? raw.entries.filter(isRecord).flatMap(cashflowEntry) : [];
+  const cashDate = text(field(raw, "cashDate", "cash_date"));
+  const note = text(raw.note);
+  return {
+    moneyIn: num(field(raw, "moneyIn", "money_in")),
+    moneyOut: num(field(raw, "moneyOut", "money_out")),
+    netInvested: num(field(raw, "netInvested", "net_invested")),
+    cash: num(raw.cash),
+    cashDate: cashDate || null,
+    entries,
+    note: note || null,
+  };
+}
+
+function cashflowEntry(row: Record<string, unknown>): CashflowEntry[] {
+  const type = text(row.type);
+  if (type !== "in" && type !== "out") return [];
+  const date = text(row.date);
+  if (!date) return [];
+  return [{
+    date,
+    type,
+    amount: num(row.amount),
+    netInvested: num(field(row, "netInvested", "net_invested")),
+  }];
 }
 
 function twrrOf(row: Record<string, unknown>): PmsTwrr {

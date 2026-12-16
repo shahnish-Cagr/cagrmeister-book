@@ -13,6 +13,10 @@ const dataRoot = path.resolve(root, "client_wise_data");
 function clientBooks(): Plugin {
   const handle = async (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => {
     const url = req.url?.split("?")[0];
+    if (url === "/api/reports/month-end-values" || url === "/api/reports/month-end-values/dates") {
+      await monthEndValues(req, res);
+      return;
+    }
     if (url !== "/api/client/version" && url !== "/api/client/data" && url !== "/api/client/report") {
       next();
       return;
@@ -75,6 +79,41 @@ function clientBooks(): Plugin {
       });
     },
   };
+}
+
+const MONTH_END_VALUES = "http://127.0.0.1:8095";
+
+async function monthEndValues(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== "GET") {
+    send(res, 405, { message: "Something went wrong" });
+    return;
+  }
+  const query = new URL(req.url ?? "/", "http://localhost").searchParams;
+  const appCode = query.get("appCode")?.trim() ?? "";
+  if (!/^[A-Za-z][A-Za-z]*_[0-9]{4}$/.test(appCode) || !locate(appCode)) {
+    send(res, 403, { message: "Not allowed" });
+    return;
+  }
+  const dates = req.url?.split("?")[0] === "/api/reports/month-end-values/dates";
+  const target = dates
+    ? `${MONTH_END_VALUES}/month-end-values/dates?appCode=${encodeURIComponent(appCode)}`
+    : `${MONTH_END_VALUES}/month-end-values?${new URLSearchParams({
+      appCode,
+      date: query.get("date") ?? "",
+      format: query.get("format") ?? "",
+    })}`;
+  try {
+    const response = await fetch(target, { signal: AbortSignal.timeout(120_000) });
+    res.statusCode = response.status;
+    const type = response.headers.get("content-type");
+    const disposition = response.headers.get("content-disposition");
+    if (type) res.setHeader("content-type", type);
+    if (disposition) res.setHeader("content-disposition", disposition);
+    res.setHeader("cache-control", "no-store");
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch {
+    send(res, 503, { message: "Please try again in a minute" });
+  }
 }
 
 function locate(password: string) {

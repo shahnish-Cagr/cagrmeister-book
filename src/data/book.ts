@@ -124,6 +124,23 @@ export type PmsTwrr = {
   annualised: boolean;
 };
 
+export type CashflowEntry = {
+  date: string;
+  type: "in" | "out";
+  amount: number;
+  netInvested: number;
+};
+
+export type Cashflow = {
+  moneyIn: number;
+  moneyOut: number;
+  netInvested: number;
+  cash: number;
+  cashDate: string | null;
+  entries: CashflowEntry[];
+  note: string | null;
+};
+
 export type PmsAccount = {
   cash: number;
   cashDate: string;
@@ -137,6 +154,7 @@ export type PmsAccount = {
   otherIncome: number;
   gainAfterCharges: number | null;
   gainBeforeCharges: number | null;
+  cashflow: Cashflow | null;
   returns: {
     xirrAfterCharges: number | null;
     xirrBeforeCharges: number | null;
