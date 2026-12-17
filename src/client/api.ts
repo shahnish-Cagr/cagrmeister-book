@@ -40,17 +40,31 @@ async function post(path: string, code: string): Promise<Response> {
 
 export type MonthEndDates = { from: string; to: string };
 
+const TRY_AGAIN = "Could not get the report. Please try again in a minute";
+
 export async function loadMonthEndDates(appCode: string): Promise<MonthEndDates | { message: string }> {
-  const response = await fetch(`/api/reports/month-end-values/dates?${new URLSearchParams({ appCode })}`);
-  if (!response.ok) return { message: await reportMessage(response) };
-  const body = await response.json() as { from?: unknown; to?: unknown };
-  if (typeof body.from !== "string" || typeof body.to !== "string") return { message: "Something went wrong" };
-  return { from: body.from, to: body.to };
+  try {
+    const response = await fetch(
+      `/api/reports/month-end-values/dates?${new URLSearchParams({ appCode })}`,
+      { signal: abortAfter(15_000) },
+    );
+    if (!response.ok) return { message: await reportMessage(response) };
+    const body = await response.json() as { from?: unknown; to?: unknown };
+    if (typeof body.from !== "string" || typeof body.to !== "string") return { message: TRY_AGAIN };
+    return { from: body.from, to: body.to };
+  } catch {
+    return { message: TRY_AGAIN };
+  }
 }
 
 export async function downloadMonthEndValues(appCode: string, date: string, format: "pdf" | "xlsx") {
-  const response = await fetch(`/api/reports/month-end-values?${new URLSearchParams({ appCode, date, format })}`);
+  const response = await fetch(
+    `/api/reports/month-end-values?${new URLSearchParams({ appCode, date, format })}`,
+    { signal: abortAfter(130_000) },
+  ).catch(() => { throw new Error(TRY_AGAIN); });
   if (!response.ok) throw new Error(await reportMessage(response));
+  const type = response.headers.get("content-type") ?? "";
+  if (!type.includes(format === "pdf" ? "pdf" : "spreadsheet")) throw new Error(TRY_AGAIN);
   const header = response.headers.get("content-disposition") ?? "";
   const encoded = /filename\*=UTF-8''([^;]+)/.exec(header)?.[1];
   const plain = /filename="([^"]+)"/.exec(header)?.[1];
