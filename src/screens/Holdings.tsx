@@ -206,11 +206,11 @@ function CashflowPanel({ flow }: { flow: Cashflow }) {
             <Money value={flow.netInvested} />
           </div>
           <div className="cashflow-line">
-            <span>Money added</span>
+            <span>Capital in</span>
             <Money value={flow.moneyIn} />
           </div>
           <div className="cashflow-line">
-            <span>Money out</span>
+            <span>Capital out</span>
             <Money value={flow.moneyOut} />
           </div>
           <div className="cashflow-line cash">
@@ -246,7 +246,7 @@ function CashflowLedger({ entries }: { entries: Cashflow["entries"] }) {
     rows.push(
       <div className={entry.type === "in" ? "cashflow-entry in" : "cashflow-entry out"} key={`${entry.date}:${index}`}>
         <span className="when num">{dated(entry.date)}</span>
-        <span className="type">{entry.type === "in" ? "Money added" : "Money out"}</span>
+        <span className="type">{entry.type === "in" ? "Capital in" : "Capital out"}</span>
         <span className="amt">
           <span className="sign num">{entry.type === "out" ? "−" : ""}</span>
           <Money value={entry.amount} />
