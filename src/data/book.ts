@@ -8,7 +8,7 @@ export type BookId = string;
 export type MemberId = string;
 export type ContextId = "family" | MemberId;
 export type AssetId = "stocks" | "equity-mf" | "liquid" | "reit" | "invit" | "gold" | "bond" | "cash";
-export type Side = "buy" | "sell" | "dividend" | "bonus" | "split" | "merger" | "demerger" | "allotment" | "inflow";
+export type Side = "buy" | "sell" | "dividend" | "bonus" | "split" | "merger" | "demerger" | "allotment" | "inflow" | "capital_return";
 export type FamilyGroup = { id: string; name: string; memberIds: string[] };
 export type Category = { id: string; label: string };
 export type PeriodId = "1m" | "3m" | "6m" | "1y" | "3y" | "5y" | "all";
@@ -337,6 +337,7 @@ export function sideLabel(side: Side): string {
   if (side === "demerger") return "Demerger";
   if (side === "inflow") return "Capital";
   if (side === "allotment") return "Allotment";
+  if (side === "capital_return") return "Capital Returned";
   return side.slice(0, 1).toUpperCase() + side.slice(1);
 }
 

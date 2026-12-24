@@ -4,7 +4,7 @@ import { Empty, Money, Pager, TxnBundle, usePaged } from "../components";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
 
-const CORPORATE: Side[] = ["split", "merger", "demerger", "bonus"];
+const CORPORATE: Side[] = ["split", "merger", "demerger", "bonus", "capital_return"];
 const SIDES: { id: "all" | "buy" | "sell" | "dividend" | "corporate"; label: string }[] = [
   { id: "all", label: "All" },
   { id: "buy", label: "Buy" },

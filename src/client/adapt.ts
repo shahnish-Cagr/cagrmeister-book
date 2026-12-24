@@ -20,6 +20,7 @@ const SIDE: Record<string, Side> = {
   demerger: "demerger",
   expiry: "sell",
   other: "allotment",
+  capital_return: "capital_return",
 };
 
 export function booksFromOutput(output: unknown): Book[] {
@@ -164,6 +165,10 @@ function withCost(rows: Omit<Transaction, "bookDelta" | "cashDelta">[], endCost:
       qty = round2(Math.max(0, qty - txn.qty));
     } else if (txn.side === "bonus" || txn.side === "split") {
       qty = round2(qty + txn.qty);
+    } else if (txn.side === "capital_return") {
+      const used = Math.min(cost, txn.amount);
+      bookDelta = -used;
+      cost = round2(cost - used);
     }
     return { ...txn, bookDelta, cashDelta: txn.side === "dividend" ? txn.amount : 0 };
   });
