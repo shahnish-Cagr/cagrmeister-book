@@ -68,8 +68,45 @@ export function PeriodChips({
   value: string;
   onChange: (id: string) => void;
 }) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState({ x: 0, y: 0, w: 0, h: 0, on: false });
+  const idsKey = ids.map((item) => item.id).join("|");
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const place = () => {
+      const active = bar.querySelector<HTMLElement>("button.active");
+      if (!active) {
+        setPill((current) => (current.on ? { ...current, on: false } : current));
+        return;
+      }
+      const barBox = bar.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      setPill({
+        x: box.left - barBox.left,
+        y: box.top - barBox.top,
+        w: box.width,
+        h: box.height,
+        on: true,
+      });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(bar);
+    bar.querySelectorAll("button").forEach((button) => observer.observe(button));
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [value, idsKey]);
   return (
-    <div className="period-tabs" role="tablist">
+    <div className="period-tabs" role="tablist" ref={barRef}>
+      <i
+        className={pill.on ? "period-pill on" : "period-pill"}
+        aria-hidden="true"
+        style={{ width: pill.w, height: pill.h, transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` }}
+      />
       {ids.map((item) => (
         <button
           key={item.id}

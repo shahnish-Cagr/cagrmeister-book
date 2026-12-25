@@ -584,9 +584,24 @@ main {
 .chart-pop i { flex: none; width: 8px; height: 8px; border-radius: 99px; }
 .chart-pop strong { margin-left: auto; font-family: var(--f-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .chart-labels { display: flex; justify-content: space-between; margin-top: -3px; color: #8b999f; font-size: 10px; }
-.period-tabs { display: flex; justify-content: space-between; margin-top: 15px; padding: 3px; border-radius: 10px; background: #f3f5f4; }
-.period-tabs button { min-width: 33px; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: #718088; font-size: 10px; }
-.period-tabs button.active { background: #fff; color: var(--navy); font-weight: 700; box-shadow: 0 1px 5px rgba(20, 40, 50, 0.08); }
+.period-tabs { position: relative; display: flex; justify-content: space-between; margin-top: 15px; padding: 3px; border-radius: 10px; background: #f3f5f4; }
+.period-tabs button { position: relative; z-index: 1; min-width: 33px; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: #718088; font-size: 10px; transition: color 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.period-tabs button.active { background: transparent; color: var(--navy); font-weight: 700; box-shadow: none; }
+.period-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(20, 40, 50, 0.08);
+  pointer-events: none;
+  opacity: 0;
+}
+.period-pill.on {
+  opacity: 1;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+}
 .benchmark-strip { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; padding: 14px 6px; border-radius: 14px; background: #edf4f2; }
 .benchmark-strip > div { display: flex; flex-direction: column; gap: 4px; padding: 0 10px; border-right: 1px solid #d5e2df; }
 .benchmark-strip > div:last-child { border: 0; }
@@ -2355,6 +2370,8 @@ span.num.down, strong.num.down, dd.num.down, b.num.down { color: var(--down); }
   .bottom-nav a,
   .bottom-nav a span,
   .nav-pill.on,
+  .period-pill.on,
+  .period-tabs button,
   .desktop-nav nav a,
   .cashflow-phone-switch i,
   .cashflow-phone-switch button,
