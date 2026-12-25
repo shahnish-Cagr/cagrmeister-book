@@ -3,6 +3,7 @@ import toast, { dismissAll } from "toast-anchor";
 import { booksFromOutput } from "./client/adapt";
 import { isPassword, loadClient } from "./client/api";
 import { readClient, saveClient } from "./client/db";
+import { setMarketOffline } from "./client/spark";
 import { BOOKS, bookGroups, installBooks, type Book, type BookId, type ContextId, type PeriodId } from "./data/book";
 import { clearState, readState, writeState } from "./persist";
 
@@ -210,6 +211,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", off);
     };
   }, []);
+
+  useEffect(() => {
+    setMarketOffline(offline);
+  }, [offline]);
 
   useEffect(() => {
     if (!offline && phase === "failed") setPhase("idle");

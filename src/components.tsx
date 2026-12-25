@@ -1,8 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CartesianGrid, Cell, Legend, Line, LineChart as ReLine, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { inr, longDate, pct, rupee, signedPct, signedRupee, units } from "./format";
 import { bookById, memberName, round2, sideLabel, type Position, type Transaction } from "./data/book";
+import { loadLogo, loadSpark, peekSpark } from "./client/spark";
 import { usePortal } from "./state";
 
 export function Money({ value, signed = false, tone = false }: { value: number; signed?: boolean; tone?: boolean }) {
@@ -22,14 +23,20 @@ function toneOf(value: number) {
   return "";
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, closing = false, motionMs = 520, children }: { title: string; onClose: () => void; closing?: boolean; motionMs?: number; children: ReactNode }) {
+  const motion = {
+    ["--sheet-up" as string]: `${motionMs}ms`,
+    ["--sheet-down" as string]: `${Math.round(motionMs * 0.77)}ms`,
+    ["--sheet-fade" as string]: `${Math.round(motionMs * 0.77)}ms`,
+  };
   return (
-    <div className="sheet-overlay" onClick={onClose}>
+    <div className={closing ? "sheet-overlay closing" : "sheet-overlay"} style={motion} onClick={onClose}>
       <div
-        className="context-sheet"
+        className={closing ? "context-sheet closing" : "context-sheet"}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        style={motion}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="sheet-handle" />
@@ -199,6 +206,39 @@ export function LineChart({
   );
 }
 
+function ChartPop({
+  title,
+  rows,
+  style,
+}: {
+  title: string;
+  rows: { key: string; color?: string; label: string; value: string; hidden?: boolean }[];
+  style?: CSSProperties;
+}) {
+  return (
+    <div className="chart-pop" style={style} role="tooltip">
+      <span>{title}</span>
+      {rows.map((row) => (
+        <span key={row.key}>
+          {row.color ? <i style={{ background: row.color }} /> : null}
+          {row.label}
+          <strong className={`num${row.hidden ? " privacy-blur" : ""}`}>{row.value}</strong>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function tipPlace(x: number, y: number, width: number): CSSProperties {
+  const left = Math.max(8, Math.min(Math.max(width - 8, 8), x));
+  return {
+    position: "absolute",
+    left,
+    top: Math.max(8, y),
+    transform: x > width * 0.58 ? "translate(-100%, calc(-100% - 10px))" : "translate(0, calc(-100% - 10px))",
+  };
+}
+
 function ChartTip({
   active,
   payload,
@@ -278,7 +318,10 @@ export function ConicDonut({
   onPick?: (id: string) => void;
 }) {
   const shown = slices.filter((slice) => slice.weight > 0);
-  if (!shown.length) return null;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [callout, setCallout] = useState<AmountCallout | null>(null);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number; width: number } | null>(null);
+  const { hidden } = usePortal();
   let cursor = 0;
   const stops = shown.map((slice, index) => {
     const start = cursor;
@@ -287,10 +330,8 @@ export function ConicDonut({
   });
   const top = [...stops].sort((a, b) => b.weight - a.weight)[0];
   const background = `conic-gradient(${stops.map((slice) => `${slice.color} ${slice.start * 100}% ${slice.end * 100}%`).join(", ")})`;
-  const stageRef = useRef<HTMLDivElement>(null);
   const chosenSlice = stops.find((slice) => slice.id === picked && slice.amount != null);
   const calloutSide = chosenSlice ? sliceSide(chosenSlice.start, chosenSlice.end) : null;
-  const [callout, setCallout] = useState<AmountCallout | null>(null);
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage || !chosenSlice || !calloutSide) {
@@ -351,18 +392,44 @@ export function ConicDonut({
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [picked, calloutSide, callout?.sideWidth, chosenSlice?.start, chosenSlice?.end, chosenSlice?.amount]);
-  function pick(event: MouseEvent<HTMLDivElement>) {
-    if (!onPick) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - (rect.left + rect.width / 2);
-    const y = event.clientY - (rect.top + rect.height / 2);
-    if (Math.hypot(x, y) < rect.width * 0.28) return;
+  if (!shown.length || !top) return null;
+  function sliceAt(clientX: number, clientY: number, rect: DOMRect) {
+    const x = clientX - (rect.left + rect.width / 2);
+    const y = clientY - (rect.top + rect.height / 2);
+    const dist = Math.hypot(x, y);
+    if (dist < rect.width * 0.28 || dist > rect.width * 0.52) return null;
     let angle = Math.atan2(x, -y);
     if (angle < 0) angle += Math.PI * 2;
     const at = angle / (Math.PI * 2);
-    const slice = stops.find((item) => at >= item.start && at < item.end) ?? (at >= stops[stops.length - 1].end ? stops[stops.length - 1] : null);
+    return stops.find((item) => at >= item.start && at < item.end) ?? (at >= stops[stops.length - 1].end ? stops[stops.length - 1] : null);
+  }
+  function pick(event: MouseEvent<HTMLDivElement>) {
+    if (!onPick) return;
+    const slice = sliceAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
     if (slice) onPick(slice.id);
   }
+  function trackSlice(event: PointerEvent<Element>, host: Element) {
+    const ring = host.matches("svg, .donut") ? host : host.querySelector("svg.ring, .donut");
+    if (!(ring instanceof Element)) return;
+    const slice = sliceAt(event.clientX, event.clientY, ring.getBoundingClientRect());
+    if (!slice) {
+      setHover(null);
+      return;
+    }
+    const box = host.getBoundingClientRect();
+    setHover({ id: slice.id, x: event.clientX - box.left, y: event.clientY - box.top, width: box.width });
+  }
+  const hoverSlice = hover ? stops.find((slice) => slice.id === hover.id) : null;
+  const hoverTip = hover && hoverSlice ? (
+    <ChartPop
+      title={hoverSlice.label}
+      rows={[
+        { key: "weight", color: hoverSlice.color, label: "Weight", value: pct(hoverSlice.weight, 1) },
+        ...(hoverSlice.amount != null ? [{ key: "amount", label: "Amount", value: rupee(hoverSlice.amount), hidden }] : []),
+      ]}
+      style={tipPlace(hover.x, hover.y, hover.width)}
+    />
+  ) : null;
   const hole = center ?? (
     <>
       <b className="num">{pct(top.weight, 1)}</b>
@@ -372,13 +439,14 @@ export function ConicDonut({
   return (
     <div className={`${large ? "allocation-main" : "allocation-preview"}${legend && large ? " with-legend" : ""}`}>
       {large && legend ? (
-        <div className="family-stage" ref={stageRef}>
+        <div className="family-stage" ref={stageRef} onPointerLeave={() => setHover(null)}>
           {calloutSide ? (
             <div className={`callout-slot left${calloutSide === "left" ? " on" : ""}`} style={{ width: calloutSide === "left" ? undefined : callout?.sideWidth ?? undefined, marginTop: calloutSide === "left" && callout?.sideWidth != null ? callout.top : undefined, top: calloutSide === "left" && callout?.sideWidth == null ? callout?.anchor : undefined }}>
               {calloutSide === "left" && chosenSlice ? <Money value={chosenSlice.amount ?? 0} /> : null}
             </div>
           ) : null}
-          <SliceRing stops={stops} picked={picked} onPick={onPick} roomy={roomy} hole={hole} />
+          <SliceRing stops={stops} picked={picked} onPick={onPick} roomy={roomy} hole={hole} onHover={(event) => { if (stageRef.current) trackSlice(event, stageRef.current); }} onLeave={() => setHover(null)} />
+          {hoverTip}
           {calloutSide ? (
             <div className={`callout-slot right${calloutSide === "right" ? " on" : ""}`} style={{ width: calloutSide === "right" ? undefined : callout?.sideWidth ?? undefined, marginTop: calloutSide === "right" && callout?.sideWidth != null ? callout.top : undefined, top: calloutSide === "right" && callout?.sideWidth == null ? callout?.anchor : undefined }}>
               {calloutSide === "right" && chosenSlice ? <Money value={chosenSlice.amount ?? 0} /> : null}
@@ -392,10 +460,23 @@ export function ConicDonut({
           ) : null}
         </div>
       ) : null}
-      {large && !legend ? <SliceRing stops={stops} picked={picked} onPick={onPick} roomy={roomy} hole={hole} /> : null}
+      {large && !legend ? (
+        <div className="donut-tip-host" onPointerLeave={() => setHover(null)}>
+          <SliceRing stops={stops} picked={picked} onPick={onPick} roomy={roomy} hole={hole} onHover={(event) => trackSlice(event, event.currentTarget.parentElement ?? event.currentTarget)} onLeave={() => setHover(null)} />
+          {hoverTip}
+        </div>
+      ) : null}
       {!large ? (
-        <div className="donut" style={{ background }} onClick={pick}>
+        <div
+          className="donut"
+          style={{ background }}
+          onClick={pick}
+          onPointerMove={(event) => trackSlice(event, event.currentTarget)}
+          onPointerDown={(event) => trackSlice(event, event.currentTarget)}
+          onPointerLeave={() => setHover(null)}
+        >
           <div onClick={(event) => event.stopPropagation()}>{hole}</div>
+          {hoverTip}
         </div>
       ) : null}
       {legend && large ? (
@@ -430,16 +511,28 @@ function SliceRing({
   onPick,
   roomy,
   hole,
+  onHover,
+  onLeave,
 }: {
   stops: { id: string; color: string; start: number; end: number; weight: number }[];
   picked?: string | null;
   onPick?: (id: string) => void;
   roomy: boolean;
   hole: ReactNode;
+  onHover?: (event: PointerEvent<SVGSVGElement>) => void;
+  onLeave?: () => void;
 }) {
   return (
     <div className={roomy ? "donut-chart roomy" : "donut-chart"}>
-      <svg className="ring" viewBox="0 0 200 200" role="img" aria-label="Allocation">
+      <svg
+        className="ring"
+        viewBox="0 0 200 200"
+        role="img"
+        aria-label="Allocation"
+        onPointerMove={onHover}
+        onPointerDown={onHover}
+        onPointerLeave={onLeave}
+      >
         {stops.map((slice) => {
           const chosen = picked === slice.id;
           const mid = ((slice.start + slice.end) / 2) * Math.PI * 2;
@@ -496,7 +589,10 @@ export function Spark({
 }: {
   series: { id: string; label: string; color: string; dashed?: boolean; points: { date: string; value: number }[] }[];
 }) {
+  const { hidden } = usePortal();
   const gradient = useId().replace(/:/g, "");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ date: string; x: number; y: number; width: number } | null>(null);
   const drawn = series.filter((line) => line.points.length > 1);
   if (!drawn.length) return null;
   const dates = [...new Set(drawn.flatMap((line) => line.points.map((point) => point.date)))].sort();
@@ -513,30 +609,78 @@ export function Spark({
     if (dates.length < 2) return 0;
     return (dates.indexOf(date) / (dates.length - 1)) * width;
   }
+  function locate(event: PointerEvent<HTMLDivElement>) {
+    const box = wrapRef.current?.getBoundingClientRect();
+    if (!box || dates.length < 2) return;
+    const t = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const index = Math.round(t * (dates.length - 1));
+    setTip({
+      date: dates[index],
+      x: event.clientX - box.left,
+      y: event.clientY - box.top,
+      width: box.width,
+    });
+  }
   const marks = [0, Math.floor(dates.length / 3), Math.floor((dates.length * 2) / 3), dates.length - 1];
   const area = drawn[0];
   const areaCoords = area.points.map((point) => `${xOf(point.date)},${yOf(point.value)}`);
   const areaEnd = xOf(area.points[area.points.length - 1].date);
+  const lookups = drawn.map((line) => new Map(line.points.map((point) => [point.date, point.value])));
+  const tipX = tip ? xOf(tip.date) : 0;
+  const markAt = (x: number, y: number) => ({
+    left: `${(x / width) * 100}%`,
+    top: `${(y / height) * 100}%`,
+  });
   return (
-    <div className="chart-wrap">
-      <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="Portfolio performance chart">
-        <defs>
-          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={area.color} stopOpacity="0.2" />
-            <stop offset="1" stopColor={area.color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={`M0 28H${width}M0 62H${width}M0 96H${width}`} className="grid-line" />
-        <polygon points={`0,${height} ${areaCoords.join(" ")} ${areaEnd},${height}`} fill={`url(#${gradient})`} />
-        {[...drawn.filter((line) => line.dashed), ...drawn.filter((line) => !line.dashed)].map((line) => {
-          const coords = line.points.map((point) => `${xOf(point.date)},${yOf(point.value)}`).join(" ");
-          return <polyline key={line.id} points={coords} className={line.dashed ? "benchmark-line" : "portfolio-line"} style={{ stroke: line.color }} />;
-        })}
-        <circle cx={areaEnd} cy={yOf(area.points[area.points.length - 1].value)} r="3.5" className="chart-end" style={{ stroke: area.color }} />
-      </svg>
+    <div
+      className="chart-wrap"
+      ref={wrapRef}
+      onPointerMove={locate}
+      onPointerDown={locate}
+      onPointerLeave={() => setTip(null)}
+    >
+      <div className="chart-plot">
+        <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="Portfolio performance chart">
+          <defs>
+            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={area.color} stopOpacity="0.2" />
+              <stop offset="1" stopColor={area.color} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={`M0 28H${width}M0 62H${width}M0 96H${width}`} className="grid-line" />
+          <polygon points={`0,${height} ${areaCoords.join(" ")} ${areaEnd},${height}`} fill={`url(#${gradient})`} />
+          {[...drawn.filter((line) => line.dashed), ...drawn.filter((line) => !line.dashed)].map((line) => {
+            const coords = line.points.map((point) => `${xOf(point.date)},${yOf(point.value)}`).join(" ");
+            return <polyline key={line.id} points={coords} className={line.dashed ? "benchmark-line" : "portfolio-line"} style={{ stroke: line.color }} />;
+          })}
+          {tip ? <line className="chart-cursor" x1={tipX} x2={tipX} y1="8" y2={height - 8} /> : null}
+        </svg>
+        {tip ? drawn.map((line, index) => {
+          const value = lookups[index].get(tip.date);
+          if (value == null) return null;
+          return <i key={line.id} className="chart-tip-dot" style={{ ...markAt(tipX, yOf(value)), borderColor: line.color }} />;
+        }) : null}
+        <i className="chart-end" style={{ ...markAt(areaEnd, yOf(area.points[area.points.length - 1].value)), borderColor: area.color }} />
+      </div>
       <div className="chart-labels">
         {marks.map((index) => <span key={dates[index]}>{axisLabel(dates[index])}</span>)}
       </div>
+      {tip ? (
+        <ChartPop
+          title={longDate(tip.date)}
+          rows={drawn.map((line, index) => {
+            const value = lookups[index].get(tip.date);
+            return {
+              key: line.id,
+              color: line.color,
+              label: line.label,
+              value: value == null ? "—" : value.toFixed(1),
+              hidden,
+            };
+          })}
+          style={tipPlace(tip.x, tip.y, tip.width)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -695,6 +839,71 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "•";
 }
 
+export function SecurityMark({ row, large = false }: { row: Pick<Position, "name" | "symbol" | "isin">; large?: boolean }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setSrc(null);
+    setFailed(false);
+    void loadLogo(row).then((next) => {
+      if (!live) return;
+      if (next) setSrc(next);
+      else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [row.isin, row.symbol]);
+  const klass = ["security-avatar", large ? "large" : "", src && !failed ? "logo" : ""].filter(Boolean).join(" ");
+  if (failed || !src) return <div className={klass} aria-hidden="true">{initials(row.name)}</div>;
+  return <img className={klass} src={src} alt="" onError={() => setFailed(true)} />;
+}
+
+function useSpark(row: Position) {
+  const [points, setPoints] = useState<number[] | null>(() => peekSpark(row));
+  useEffect(() => {
+    let live = true;
+    setPoints(peekSpark(row));
+    void loadSpark(row).then((next) => {
+      if (live) setPoints(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [row.asset, row.isin, row.name, row.sleeve, row.symbol]);
+  return points;
+}
+
+function Sparkline({ points }: { points: number[] | null }) {
+  const gradientId = `spark-${useId().replace(/:/g, "")}`;
+  if (!points || points.length < 2) return <span className="holding-spark-wrap" aria-hidden="true" />;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const line = points.map((value, index) => {
+    const x = (index / (points.length - 1)) * 64;
+    const y = 22 - ((value - min) / span) * 18;
+    return `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(" ");
+  const tone = points[points.length - 1] > points[0] ? "up" : points[points.length - 1] < points[0] ? "down" : "";
+  const color = tone === "down" ? "#b95f57" : "#287b78";
+  return (
+    <span className={tone ? `holding-spark-wrap ${tone}` : "holding-spark-wrap"} aria-hidden="true">
+      <svg className={tone ? `holding-spark ${tone}` : "holding-spark"} viewBox="0 0 64 24">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.34" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path className="holding-spark-fill" d={`${line} L64 24 L0 24 Z`} fill={`url(#${gradientId})`} />
+        <path className="holding-spark-line" d={line} />
+      </svg>
+    </span>
+  );
+}
+
 function HoldFace({
   row,
   cash,
@@ -718,9 +927,10 @@ function HoldFace({
   const owner = family && !members && !memberView ? memberName(bookId, row.member) : "";
   const shownMove = move !== undefined ? move : (row.unrealisedPct != null ? row.unrealisedPct : row.gainPct ? row.gainPct : null);
   const shownXirr = xirr !== undefined ? xirr : row.xirr;
+  const spark = useSpark(row);
   return (
     <>
-      <div className="security-avatar" aria-hidden="true">{initials(row.name)}</div>
+      <SecurityMark row={row} />
       <div className="security-name">
         <strong>{row.name}</strong>
         {cash ? (owner ? <span>{owner}</span> : null) : (
@@ -731,6 +941,7 @@ function HoldFace({
           </span>
         )}
       </div>
+      <Sparkline points={spark} />
       <div className="holding-value">
         <strong className="holding-figure"><Money value={value ?? row.value} /></strong>
         {owner ? <span className="holding-account">{owner}</span> : null}

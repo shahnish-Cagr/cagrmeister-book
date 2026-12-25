@@ -17,6 +17,10 @@ function clientBooks(): Plugin {
       await monthEndValues(req, res);
       return;
     }
+    if (url === "/api/market/spark") {
+      await marketSpark(req, res);
+      return;
+    }
     if (url !== "/api/client/version" && url !== "/api/client/data" && url !== "/api/client/report") {
       next();
       return;
@@ -82,6 +86,110 @@ function clientBooks(): Plugin {
 }
 
 const MONTH_END_VALUES = "http://127.0.0.1:8095";
+const SPARK_UA = "Mozilla/5.0";
+const sparkCache = new Map<string, { at: number; points: number[] }>();
+const SPARK_TTL_MS = 30 * 60 * 1000;
+
+async function marketSpark(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== "GET") {
+    send(res, 405, { error: "GET only" });
+    return;
+  }
+  const query = new URL(req.url ?? "/", "http://localhost").searchParams;
+  const kind = query.get("kind") === "mf" ? "mf" : "stock";
+  const symbol = (query.get("symbol") ?? "").trim().toUpperCase();
+  const isin = (query.get("isin") ?? "").trim().toUpperCase();
+  const name = (query.get("name") ?? "").trim();
+  if (kind === "stock" && !/^[A-Z0-9.&-]{1,24}$/.test(symbol) && !/^INE[A-Z0-9]{9}$/.test(isin)) {
+    send(res, 400, { error: "bad-symbol" });
+    return;
+  }
+  if (kind === "mf" && !name && !/^INF[A-Z0-9]{9}$/.test(isin)) {
+    send(res, 400, { error: "bad-fund" });
+    return;
+  }
+  const key = kind === "mf" ? `mf:${isin || name}` : `stock:${symbol || isin}`;
+  const cached = sparkCache.get(key);
+  if (cached && Date.now() - cached.at < SPARK_TTL_MS) {
+    send(res, 200, { points: cached.points });
+    return;
+  }
+  try {
+    const points = kind === "mf" ? await fundSpark(name, isin) : await stockSpark(symbol);
+    sparkCache.set(key, { at: Date.now(), points });
+    send(res, 200, { points });
+  } catch {
+    send(res, 503, { error: "unavailable" });
+  }
+}
+
+async function stockSpark(symbol: string) {
+  if (!symbol) return [];
+  for (const suffix of [".NS", ".BO"]) {
+    const points = await yahooCloses(`${symbol}${suffix}`);
+    if (points.length >= 2) return points;
+  }
+  return [];
+}
+
+async function yahooCloses(ticker: string) {
+  const response = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1mo&interval=1d`,
+    { headers: { "User-Agent": SPARK_UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) },
+  );
+  if (!response.ok) return [];
+  const body = await response.json() as {
+    chart?: { result?: { indicators?: { quote?: { close?: unknown[] }[] } }[] };
+  };
+  const closes = body.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
+  return closes.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+}
+
+async function fundSpark(name: string, isin: string) {
+  const query = name.split("-")[0]?.trim() || name || isin;
+  if (!query) return [];
+  const search = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(query)}`, {
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!search.ok) return [];
+  const hits = await search.json() as { schemeCode?: number; schemeName?: string }[];
+  if (!Array.isArray(hits) || !hits.length) return [];
+  const ranked = [...hits].sort((a, b) => fundScore(b.schemeName ?? "", name) - fundScore(a.schemeName ?? "", name));
+  const fallback: number[][] = [];
+  for (const hit of ranked.slice(0, 8)) {
+    if (!hit.schemeCode) continue;
+    const detail = await fetch(`https://api.mfapi.in/mf/${hit.schemeCode}`, { signal: AbortSignal.timeout(8000) });
+    if (!detail.ok) continue;
+    const body = await detail.json() as {
+      meta?: { isin_growth?: string; isin_div_reinvestment?: string; scheme_name?: string };
+      data?: { nav?: string }[];
+    };
+    const navs = (body.data ?? [])
+      .slice(0, 22)
+      .map((row) => Number(row.nav))
+      .filter((value) => Number.isFinite(value))
+      .reverse();
+    if (navs.length < 2) continue;
+    const growth = (body.meta?.isin_growth ?? "").toUpperCase();
+    const div = (body.meta?.isin_div_reinvestment ?? "").toUpperCase();
+    if (!isin || growth === isin || div === isin) return navs;
+    fallback.push(navs);
+  }
+  return fallback[0] ?? [];
+}
+
+function fundScore(scheme: string, holding: string) {
+  const left = scheme.toLowerCase();
+  const right = holding.toLowerCase();
+  if (!left || !right) return 0;
+  if (left === right) return 20;
+  let score = 0;
+  if (left.includes("direct") === right.includes("direct")) score += 3;
+  if (left.includes("growth") === right.includes("growth")) score += 2;
+  const words = right.split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+  for (const word of words) if (left.includes(word)) score += 1;
+  return score;
+}
 
 async function monthEndValues(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== "GET") {

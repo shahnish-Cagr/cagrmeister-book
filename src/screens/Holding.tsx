@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router";
 import { findPosition, memberIdsFor, memberName, positionsFor, sleeveLabel, totals, transactionsFor } from "../data/book";
 import { units } from "../format";
-import { Empty, Money, Percent, TxnRow } from "../components";
+import { Empty, Money, Percent, SecurityMark, TxnRow } from "../components";
 import { usePortal } from "../state";
 
 export function Holding() {
@@ -27,7 +27,7 @@ export function Holding() {
   return (
     <>
       <header className="detail-title">
-        <div className="security-avatar large">{initials(row.name)}</div>
+        <SecurityMark row={row} large />
         <div>
           <h1>{row.name}</h1>
           {subtitle ? <p>{subtitle}</p> : null}
@@ -83,8 +83,4 @@ export function Holding() {
       </section>
     </>
   );
-}
-
-function initials(name: string) {
-  return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 }

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bookById, bookCategories, contextSleeveIds, expenseFigures, highlights, marketBooks, positionsFor, sleeveLabel, totals, type Cashflow, type Position } from "../data/book";
 import { Empty, HoldingBundle, Money, Pager, Percent, usePaged } from "../components";
+import { rememberMarket } from "../client/spark";
 import { dated, inr, rupee } from "../format";
 import { usePersistedState } from "../persist";
 import { usePortal } from "../state";
@@ -47,6 +48,9 @@ export function Holdings() {
   const book = bookById(bookId);
   const rows = positionsFor(bookId, context);
   const all = positionsFor(bookId, context, false);
+  useEffect(() => {
+    rememberMarket(positionsFor(bookId, context, false));
+  }, [bookId, context]);
   const facts = highlights(rows, all);
   const [filters, setFilters] = usePersistedState(code, "holdings", HOLDINGS_DEFAULT, isHoldings);
   const { query, category, result, dir } = filters;
@@ -417,6 +421,13 @@ function CashflowPanel({ flow }: { flow: Cashflow }) {
   );
 }
 
+function phonePaneClass(view: "ledger" | "flow", current: "ledger" | "flow", leaving: "ledger" | "flow" | null) {
+  const direction = current === "flow" ? "to-flow" : "to-ledger";
+  if (view === current) return `cashflow-phone-pane enter ${direction}`;
+  if (view === leaving) return `cashflow-phone-pane leave ${direction}`;
+  return "cashflow-phone-pane";
+}
+
 function usePhoneLayout() {
   const [phone, setPhone] = useState(() => window.innerWidth < 700);
   useEffect(() => {
@@ -459,8 +470,13 @@ function CashflowPhone({
   onSearchOpen: (value: boolean) => void;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
   const [entriesOpen, setEntriesOpen] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
+  const [leavingView, setLeavingView] = useState<"ledger" | "flow" | null>(null);
+  const [barTip, setBarTip] = useState<{ key: string; x: number; y: number; width: number } | null>(null);
+  const flowChartRef = useRef<HTMLElement>(null);
   const count = flow.entries.length;
   const years = [...new Set(flow.entries.map((entry) => entry.date.slice(0, 4)))].sort();
   const yearLabel = years.length === 1 ? years[0] : years.length ? `${years[0]}–${years[years.length - 1]}` : "";
@@ -488,8 +504,33 @@ function CashflowPhone({
   const maxBar = Math.max(...monthBars.flatMap((bar) => [bar.inward, bar.outward]), 1);
   useEffect(() => {
     if (!searchOpen) return;
-    searchRef.current?.focus();
+    const timer = window.setTimeout(() => searchRef.current?.focus(), 180);
+    return () => window.clearTimeout(timer);
   }, [searchOpen]);
+  useEffect(() => {
+    if (!leavingView) return;
+    const timer = window.setTimeout(() => setLeavingView(null), 360);
+    return () => window.clearTimeout(timer);
+  }, [leavingView]);
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const pane = paneRef.current;
+    if (!stage || !pane) return;
+    const apply = () => {
+      stage.style.height = `${pane.offsetHeight}px`;
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [phoneView, entriesOpen, shown.length, filter, month, query, leavingView]);
+  function switchPhoneView(next: "ledger" | "flow") {
+    if (next === phoneView) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduce) setLeavingView(phoneView);
+    onPhoneView(next);
+    if (next === "flow") onPick(null);
+  }
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (sheetWanted && picked != null) {
@@ -515,7 +556,7 @@ function CashflowPhone({
       onSearchOpen(false);
       return;
     }
-    onPhoneView("ledger");
+    switchPhoneView("ledger");
     onSearchOpen(true);
     setEntriesOpen(true);
   }
@@ -563,9 +604,10 @@ function CashflowPhone({
           </div>
         </div>
         <div className="cashflow-phone-bar-row">
-          <div className="cashflow-phone-switch" role="tablist" aria-label="Ledger view">
-            <button type="button" role="tab" aria-selected={phoneView === "ledger"} className={phoneView === "ledger" ? "on" : ""} onClick={() => onPhoneView("ledger")}>Ledger</button>
-            <button type="button" role="tab" aria-selected={phoneView === "flow"} className={phoneView === "flow" ? "on" : ""} onClick={() => { onPhoneView("flow"); onPick(null); }}>Flow</button>
+          <div className={phoneView === "flow" ? "cashflow-phone-switch flow" : "cashflow-phone-switch"} role="tablist" aria-label="Ledger view">
+            <i aria-hidden="true" />
+            <button type="button" role="tab" aria-selected={phoneView === "ledger"} className={phoneView === "ledger" ? "on" : ""} onClick={() => switchPhoneView("ledger")}>Ledger</button>
+            <button type="button" role="tab" aria-selected={phoneView === "flow"} className={phoneView === "flow" ? "on" : ""} onClick={() => switchPhoneView("flow")}>Flow</button>
           </div>
           <div className="cashflow-phone-bar-actions">
             <button type="button" className={searchOpen ? "cashflow-phone-icon on" : "cashflow-phone-icon"} aria-label="Search entries" aria-pressed={searchOpen} onClick={toggleSearch}>
@@ -576,13 +618,15 @@ function CashflowPhone({
             </button>
           </div>
         </div>
-        {searchOpen ? (
-          <label className="cashflow-phone-search">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-            <input ref={searchRef} value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search by date, note, or amount" aria-label="Search cashflow" />
-            {query ? <button type="button" aria-label="Clear search" onClick={() => onQuery("")}>×</button> : null}
-          </label>
-        ) : null}
+        <div className={searchOpen ? "cashflow-phone-search-wrap open" : "cashflow-phone-search-wrap"} aria-hidden={!searchOpen}>
+          <div>
+            <label className="cashflow-phone-search">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+              <input ref={searchRef} value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search by date, note, or amount" aria-label="Search cashflow" tabIndex={searchOpen ? 0 : -1} />
+              {query ? <button type="button" aria-label="Clear search" tabIndex={searchOpen ? 0 : -1} onClick={() => onQuery("")}>×</button> : null}
+            </label>
+          </div>
+        </div>
       </header>
 
       <section className="cashflow-phone-hero">
@@ -616,11 +660,11 @@ function CashflowPhone({
           ) : null}
         </button>
         <div className="cashflow-phone-split">
-          <button type="button" className={filter === "in" ? "on in" : "in"} onClick={() => { onFilter(filter === "in" ? "all" : "in"); onPhoneView("ledger"); setEntriesOpen(true); }}>
+          <button type="button" className={filter === "in" ? "on in" : "in"} onClick={() => { onFilter(filter === "in" ? "all" : "in"); switchPhoneView("ledger"); setEntriesOpen(true); }}>
             <span>↗ Total Capital In</span>
             <strong className="up"><CashAmount value={flow.moneyIn} signed="in" /></strong>
           </button>
-          <button type="button" className={filter === "out" ? "on out" : "out"} onClick={() => { onFilter(filter === "out" ? "all" : "out"); onPhoneView("ledger"); setEntriesOpen(true); }}>
+          <button type="button" className={filter === "out" ? "on out" : "out"} onClick={() => { onFilter(filter === "out" ? "all" : "out"); switchPhoneView("ledger"); setEntriesOpen(true); }}>
             <span>↘ Total Capital Out</span>
             <strong className="down"><CashAmount value={flow.moneyOut} signed="out" /></strong>
           </button>
@@ -635,8 +679,14 @@ function CashflowPhone({
           <small>Show the entries to search, filter, and open a row.</small>
           {count ? <button type="button" onClick={() => setEntriesOpen(true)}><span>Show <span className="num">{count}</span> {count === 1 ? "entry" : "entries"}</span></button> : null}
         </div>
-      ) : phoneView === "ledger" ? (
-        <>
+      ) : (
+        <div className="cashflow-phone-stage" ref={stageRef}>
+          {phoneView === "ledger" || leavingView === "ledger" ? (
+            <div
+              ref={phoneView === "ledger" ? paneRef : undefined}
+              className={phonePaneClass("ledger", phoneView, leavingView)}
+              aria-hidden={phoneView !== "ledger"}
+            >
           <div className="cashflow-phone-pills" role="group" aria-label="Capital movement">
             <button type="button" className={filter === "all" ? "on" : ""} onClick={() => onFilter("all")}><span>All (<span className="num">{count}</span>)</span></button>
             <button type="button" className={filter === "in" ? "on" : ""} onClick={() => onFilter("in")}>Capital in</button>
@@ -685,50 +735,67 @@ function CashflowPhone({
             );
           })}
           {shown.length ? <p className="cashflow-phone-foot">Showing <span className="num">{shown.length}</span> of <span className="num">{count}</span> {count === 1 ? "entry" : "entries"}</p> : null}
-        </>
-      ) : (
-        <div className="cashflow-phone-flow">
-          <section className="cashflow-phone-chart">
-            <div className="cashflow-phone-chart-head">
-              <div>
-                <h3>Monthly Flow</h3>
-                <p>Tap any month to filter ledger</p>
-              </div>
-              <div className="cashflow-phone-legend">
-                <span><i className="in" />In</span>
-                <span><i className="out" />Out</span>
+            </div>
+          ) : null}
+          {phoneView === "flow" || leavingView === "flow" ? (
+            <div
+              ref={phoneView === "flow" ? paneRef : undefined}
+              className={phonePaneClass("flow", phoneView, leavingView)}
+              aria-hidden={phoneView !== "flow"}
+            >
+              <div className="cashflow-phone-flow">
+                <section className="cashflow-phone-chart" ref={flowChartRef} onPointerLeave={() => setBarTip(null)}>
+                  <div className="cashflow-phone-chart-head">
+                    <div>
+                      <h3>Monthly Flow</h3>
+                      <p>Tap any month to filter ledger</p>
+                    </div>
+                    <div className="cashflow-phone-legend">
+                      <span><i className="in" />In</span>
+                      <span><i className="out" />Out</span>
+                    </div>
+                  </div>
+                  <div className="cashflow-phone-bars">
+                    {monthBars.map((bar) => (
+                      <button
+                        type="button"
+                        key={bar.key}
+                        onClick={() => { onMonth(bar.key); switchPhoneView("ledger"); }}
+                        onPointerEnter={(event) => showBarTip(event, bar.key, flowChartRef.current, setBarTip)}
+                        onPointerMove={(event) => showBarTip(event, bar.key, flowChartRef.current, setBarTip)}
+                        onPointerDown={(event) => showBarTip(event, bar.key, flowChartRef.current, setBarTip)}
+                      >
+                        <span className="pair">
+                          <i className="in" style={{ height: `${bar.inward > 0 ? Math.max((bar.inward / maxBar) * 100, 8) : 0}%` }} />
+                          <i className="out" style={{ height: `${bar.outward > 0 ? Math.max((bar.outward / maxBar) * 100, 8) : 0}%` }} />
+                        </span>
+                        <span>{bar.short}</span>
+                        <small className="num">{bar.year}</small>
+                      </button>
+                    ))}
+                  </div>
+                  {barTip ? <CashflowBarTip bar={monthBars.find((bar) => bar.key === barTip.key)} tip={barTip} /> : null}
+                </section>
+                <div className="cashflow-phone-months">
+                  {[...monthBars].reverse().map((bar) => {
+                    const net = bar.inward - bar.outward;
+                    return (
+                      <button type="button" key={bar.key} onClick={() => { onMonth(bar.key); switchPhoneView("ledger"); }}>
+                        <span>
+                          <strong>{monthName(bar.key)}</strong>
+                          <small>In <CashAmount value={bar.inward} /> · Out <CashAmount value={bar.outward} /></small>
+                        </span>
+                        <span className={net >= 0 ? "up" : "down"}>
+                          <CashAmount value={Math.abs(net)} signed={net >= 0 ? "in" : "out"} />
+                          <small>Filter</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-            <div className="cashflow-phone-bars">
-              {monthBars.map((bar) => (
-                <button type="button" key={bar.key} onClick={() => { onMonth(bar.key); onPhoneView("ledger"); }}>
-                  <span className="pair">
-                    <i className="in" style={{ height: `${bar.inward > 0 ? Math.max((bar.inward / maxBar) * 100, 8) : 0}%` }} />
-                    <i className="out" style={{ height: `${bar.outward > 0 ? Math.max((bar.outward / maxBar) * 100, 8) : 0}%` }} />
-                  </span>
-                  <span>{bar.short}</span>
-                  <small className="num">{bar.year}</small>
-                </button>
-              ))}
-            </div>
-          </section>
-          <div className="cashflow-phone-months">
-            {[...monthBars].reverse().map((bar) => {
-              const net = bar.inward - bar.outward;
-              return (
-                <button type="button" key={bar.key} onClick={() => { onMonth(bar.key); onPhoneView("ledger"); }}>
-                  <span>
-                    <strong>{monthName(bar.key)}</strong>
-                    <small>In <CashAmount value={bar.inward} /> · Out <CashAmount value={bar.outward} /></small>
-                  </span>
-                  <span className={net >= 0 ? "up" : "down"}>
-                    <CashAmount value={Math.abs(net)} signed={net >= 0 ? "in" : "out"} />
-                    <small>Filter</small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          ) : null}
         </div>
       )}
 
@@ -937,7 +1004,56 @@ function CashflowListRow({
   );
 }
 
+function showBarTip(
+  event: { clientX: number; clientY: number },
+  key: string,
+  host: HTMLElement | null,
+  setTip: (tip: { key: string; x: number; y: number; width: number } | null) => void,
+) {
+  if (!host) return;
+  const box = host.getBoundingClientRect();
+  setTip({ key, x: event.clientX - box.left, y: event.clientY - box.top, width: box.width });
+}
+
+function CashflowBarTip({
+  bar,
+  tip,
+}: {
+  bar?: { key: string; inward: number; outward: number };
+  tip: { x: number; y: number; width: number };
+}) {
+  const { hidden } = usePortal();
+  if (!bar) return null;
+  const left = Math.max(8, Math.min(Math.max(tip.width - 8, 8), tip.x));
+  return (
+    <div
+      className="chart-pop"
+      role="tooltip"
+      style={{
+        position: "absolute",
+        left,
+        top: Math.max(8, tip.y),
+        transform: tip.x > tip.width * 0.58 ? "translate(-100%, calc(-100% - 10px))" : "translate(0, calc(-100% - 10px))",
+      }}
+    >
+      <span>{monthName(bar.key)}</span>
+      <span>
+        <i style={{ background: "#10b981" }} />
+        In
+        <strong className={`num${hidden ? " privacy-blur" : ""}`}>{rupee(bar.inward)}</strong>
+      </span>
+      <span>
+        <i style={{ background: "#f43f5e" }} />
+        Out
+        <strong className={`num${hidden ? " privacy-blur" : ""}`}>{rupee(bar.outward)}</strong>
+      </span>
+    </div>
+  );
+}
+
 function CashflowFlowChart({ entries }: { entries: Cashflow["entries"] }) {
+  const chartRef = useRef<HTMLElement>(null);
+  const [barTip, setBarTip] = useState<{ key: string; x: number; y: number; width: number } | null>(null);
   const months = [...new Set(entries.map((entry) => entry.date.slice(0, 7)))].sort();
   const bars = months.map((key) => {
     const rows = entries.filter((entry) => entry.date.startsWith(key));
@@ -951,7 +1067,7 @@ function CashflowFlowChart({ entries }: { entries: Cashflow["entries"] }) {
   });
   const max = Math.max(...bars.flatMap((bar) => [bar.inward, bar.outward]), 1);
   return (
-    <section className="cashflow-chart" aria-label="Monthly capital flow">
+    <section className="cashflow-chart" aria-label="Monthly capital flow" ref={chartRef} onPointerLeave={() => setBarTip(null)}>
       <div className="cashflow-chart-head">
         <div>
           <h3>Monthly Capital Flow</h3>
@@ -964,15 +1080,22 @@ function CashflowFlowChart({ entries }: { entries: Cashflow["entries"] }) {
       </div>
       <div className="cashflow-chart-bars">
         {bars.map((bar) => (
-          <div className="cashflow-chart-col" key={bar.key}>
+          <div
+            className="cashflow-chart-col"
+            key={bar.key}
+            onPointerEnter={(event) => showBarTip(event, bar.key, chartRef.current, setBarTip)}
+            onPointerMove={(event) => showBarTip(event, bar.key, chartRef.current, setBarTip)}
+            onPointerDown={(event) => showBarTip(event, bar.key, chartRef.current, setBarTip)}
+          >
             <div className="cashflow-chart-pair">
-              <i className="in" style={{ height: `${Math.max((bar.inward / max) * 100, bar.inward > 0 ? 6 : 0)}%` }} title={`In ${rupee(bar.inward)}`} />
-              <i className="out" style={{ height: `${Math.max((bar.outward / max) * 100, bar.outward > 0 ? 6 : 0)}%` }} title={`Out ${rupee(bar.outward)}`} />
+              <i className="in" style={{ height: `${Math.max((bar.inward / max) * 100, bar.inward > 0 ? 6 : 0)}%` }} />
+              <i className="out" style={{ height: `${Math.max((bar.outward / max) * 100, bar.outward > 0 ? 6 : 0)}%` }} />
             </div>
             <span><b>{bar.month}</b><small className="num">{bar.year}</small></span>
           </div>
         ))}
       </div>
+      {barTip ? <CashflowBarTip bar={bars.find((bar) => bar.key === barTip.key)} tip={barTip} /> : null}
     </section>
   );
 }
